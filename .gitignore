@@ -44,3 +44,4 @@ test-evidence/*
 
 !test-evidence/recipe-scan18-audit.csv
 !test-evidence/recipe-report-audit.csv
+keystore.properties

@@ -1,4 +1,11 @@
+import java.util.Properties
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
+
+// Kunci rilis disimpan di luar repo. Lokasi bawaan: ../Kunci Rilis/keystore.properties (sejajar folder proyek),
+// atau atur -Psmartpantry.keystore=<path>. Tanpa file ini, build release tetap jalan tetapi tidak ditandatangani.
+val releaseKeyFile = rootProject.file((findProperty("smartpantry.keystore") as String?) ?: "../Kunci Rilis/keystore.properties")
+val releaseKey = Properties().apply { if (releaseKeyFile.exists()) releaseKeyFile.inputStream().use { load(it) } }
 android {
     namespace = "id.smartpantry.app"
     compileSdk = 36
@@ -6,9 +13,24 @@ android {
         applicationId = "id.smartpantry.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0-v2-ui"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (releaseKeyFile.exists()) create("release") {
+            storeFile = file(releaseKey.getProperty("storeFile"))
+            storePassword = releaseKey.getProperty("storePassword")
+            keyAlias = releaseKey.getProperty("keyAlias")
+            keyPassword = releaseKey.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        release {
+            // R8 sengaja tidak diaktifkan: LiteRT dan Room belum diuji dengan aturan keep.
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
