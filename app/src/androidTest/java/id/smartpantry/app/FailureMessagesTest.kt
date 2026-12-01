@@ -2,7 +2,9 @@ package id.smartpantry.app
 
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import id.smartpantry.app.presentation.Messages
+import id.smartpantry.app.presentation.UiError
+import id.smartpantry.app.presentation.UiStrings
+import id.smartpantry.app.presentation.AppLanguage
 import id.smartpantry.app.presentation.PantryViewModel
 import id.smartpantry.app.presentation.PhotoSource
 import id.smartpantry.domain.*
@@ -43,13 +45,15 @@ class FailureMessagesTest {
     @Test fun modelLoadFailureShowsReinstallMessage() {
         val vm=onMain { PantryViewModel(detector { throw ModelLoadException(IllegalStateException("rusak")) },noRecipes) }
         onMain { vm.processPhoto(PhotoSource.GALLERY) { photo() } }
-        assertEquals(Messages.MODEL,settle(vm).error)
-        assertEquals(Messages.MODEL,vm.modelError.value)
+        assertEquals(UiError.MODEL,settle(vm).error)
+        assertTrue(vm.modelError.value)
     }
     @Test fun unsupportedFormatShowsJpegPngMessage() {
         val vm=onMain { PantryViewModel(detector { DetectionResult(emptyList(),1) },noRecipes) }
         onMain { vm.processPhoto(PhotoSource.GALLERY) { throw UnsupportedPhotoFormatException() } }
-        assertEquals("Format foto belum didukung, gunakan JPEG atau PNG",settle(vm).error)
+        val error=settle(vm).error
+        assertEquals(UiError.FORMAT,error)
+        assertEquals("Format foto belum didukung, gunakan JPEG atau PNG",UiStrings(AppLanguage.ID).message(error!!))
     }
     @Test fun noMatchingRecipeLeavesEmptyList() {
         val vm=onMain { PantryViewModel(detector { DetectionResult(emptyList(),1) },noRecipes) }
@@ -57,5 +61,22 @@ class FailureMessagesTest {
         val state=settle(vm)
         assertTrue(state.matches.isEmpty())
         assertNull(state.error)
+    }
+    /** Skenario poin 9: scan ayam lalu scan telur, daftar bahan hanya berisi telur. */
+    @Test fun newScanReplacesPreviousIngredients() {
+        var detected=0
+        val vm=onMain { PantryViewModel(detector { DetectionResult(listOf(Detection(detected,.9f,Box(1f,1f,20f,20f))),1) },noRecipes) }
+        detected=0; onMain { vm.processPhoto(PhotoSource.CAMERA) { photo() } }
+        assertEquals(setOf(0),settle(vm).selected)
+        onMain { vm.findRecipes() }; settle(vm)
+        detected=5; onMain { vm.processPhoto(PhotoSource.CAMERA) { photo() } }
+        assertEquals(setOf(5),settle(vm).selected)
+    }
+    /** Menjelajah koleksi tidak boleh mengubah bahan pilihan. */
+    @Test fun browsingDoesNotTouchSelectedIngredients() {
+        val vm=onMain { PantryViewModel(detector { DetectionResult(emptyList(),1) },noRecipes) }
+        onMain { vm.openBrowseRecipe(1L) }
+        runBlocking { withTimeout(10000) { vm.browse.first { !it.busy } } }
+        assertTrue(vm.state.value.selected.isEmpty())
     }
 }

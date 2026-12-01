@@ -28,6 +28,9 @@ data class CandidateRow(val id: Long, val title: String, val category: String, v
         WHERE r.id IN (SELECT resepId FROM resep_bahan WHERE bahanId IN (:ids))
         GROUP BY r.id""")
     suspend fun candidates(ids: List<Int>): List<CandidateRow>
+    @Query("""SELECT r.id, r.title, r.category, r.loves, GROUP_CONCAT(rb.bahanId) AS bahanIds
+        FROM resep r JOIN resep_bahan rb ON rb.resepId = r.id GROUP BY r.id""")
+    suspend fun browse(): List<CandidateRow>
     @Transaction @Query("SELECT * FROM resep WHERE id=:id")
     suspend fun get(id: Long): RecipeWithIngredients?
     @Query("SELECT COUNT(*) FROM resep") suspend fun count(): Int
@@ -42,13 +45,13 @@ abstract class RecipeDatabase : RoomDatabase() {
 }
 class LocalRecipeRepository(private val dao: RecipeDao): RecipeRepository {
     override suspend fun findCandidates(ingredientIds: Set<Int>) = withContext(Dispatchers.IO) {
-        if (ingredientIds.isEmpty()) emptyList() else dao.candidates(ingredientIds.toList()).map { row ->
-            Recipe(row.id,row.title,emptyList(),emptyList(),row.category,row.loves,"",
-                row.bahanIds.split(',').map { it.toInt() }.toSet(),emptyList())
-        }
+        if (ingredientIds.isEmpty()) emptyList() else dao.candidates(ingredientIds.toList()).map { it.toSummary() }
     }
     override suspend fun getRecipe(id: Long) = dao.get(id)?.toDomain()
     override suspend fun count() = dao.count()
+    override suspend fun browse() = withContext(Dispatchers.IO) { dao.browse().map { it.toSummary() } }
+    private fun CandidateRow.toSummary() = Recipe(id,title,emptyList(),emptyList(),category,loves,"",
+        bahanIds.split(',').map { it.toInt() }.toSet(),emptyList())
     private fun RecipeWithIngredients.toDomain() = Recipe(recipe.id,recipe.title,
         recipe.ingredientLines.strings(),recipe.steps.strings(),recipe.category,recipe.loves,
         recipe.sourceUrl,links.map { it.bahanId }.toSet(),recipe.uncheckedLines.strings())

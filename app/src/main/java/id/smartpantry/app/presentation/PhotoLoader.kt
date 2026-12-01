@@ -10,8 +10,8 @@ import id.smartpantry.domain.UnsupportedPhotoFormatException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-/** Pesan berbahasa Indonesia yang aman ditampilkan langsung ke pengguna. */
-class PhotoReadException(message: String): Exception(message)
+/** Kegagalan membaca foto; teksnya dipilih sesuai bahasa dari [UiError]. */
+class PhotoReadException(val error: UiError): Exception(error.name)
 
 object PhotoLoader {
     fun load(context: Context, uri: Uri): Bitmap {
@@ -29,16 +29,16 @@ object PhotoLoader {
             }
             result.toByteArray()
         }
-            ?: throw PhotoReadException("Foto tidak dapat dibuka.")
-        if(bytes.size>20*1024*1024) throw PhotoReadException("Ukuran foto maksimal 20 MB.")
+            ?: throw PhotoReadException(UiError.PHOTO_OPEN)
+        if(bytes.size>20*1024*1024) throw PhotoReadException(UiError.PHOTO_TOO_LARGE)
         val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-        if(bounds.outWidth<=0 || bounds.outHeight<=0) throw PhotoReadException("File foto rusak. Coba foto lain.")
+        if(bounds.outWidth<=0 || bounds.outHeight<=0) throw PhotoReadException(UiError.PHOTO_CORRUPT)
         var sample=1
         while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1600) sample*=2
         val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,
             BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.ARGB_8888 })
-            ?: throw PhotoReadException("Foto tidak dapat dibaca. Coba foto lain.")
+            ?: throw PhotoReadException(UiError.PHOTO_UNREADABLE)
         val exif=ExifInterface(ByteArrayInputStream(bytes))
         val matrix=Matrix().apply {
             if(exif.isFlipped) postScale(-1f,1f)

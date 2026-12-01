@@ -7,7 +7,9 @@ import id.smartpantry.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -16,57 +18,74 @@ import kotlinx.coroutines.withContext
 /** Asal foto, dipakai tombol "Foto ulang" untuk kembali ke sumber yang sama. */
 enum class PhotoSource { CAMERA, GALLERY }
 
+/**
+ * State mode "cari resep dari bahan" (foto atau pilih manual). Hanya ada di memori ViewModel:
+ * tidak ditulis ke penyimpanan, hilang saat proses aplikasi berakhir, dan diganti setiap kali foto baru diproses.
+ */
 data class PantryState(val photo: Bitmap? = null, val detections: List<Detection> = emptyList(),
-    val selected: Set<Int> = emptySet(), val busy: Boolean = false, val error: String? = null,
+    val selected: Set<Int> = emptySet(), val busy: Boolean = false, val error: UiError? = null,
     val inferenceMs: Long? = null, val totalMs: Long? = null, val source: PhotoSource? = null,
     val matches: List<RecipeMatch> = emptyList(), val detail: Recipe? = null) {
     /** Tabel 2.3 no. 1: foto sudah diproses tetapi model tidak menemukan bahan. */
     val noDetection: Boolean get() = photo!=null && !busy && error==null && detections.isEmpty()
 }
 
-/** Teks pesan kegagalan sesuai Tabel 2.3 laporan. */
-object Messages {
-    const val NOT_RECOGNIZED="Bahan tidak dikenali"
-    const val NOT_RECOGNIZED_HINT="Foto ulang dengan cahaya yang cukup, atau tambahkan bahan secara manual."
-    const val CAMERA_DENIED="SmartPantry memerlukan izin kamera untuk memotret bahan. Kamu tetap bisa memakai foto dari galeri, atau mengizinkan kamera melalui pengaturan."
-    const val FORMAT="Format foto belum didukung, gunakan JPEG atau PNG"
-    const val NO_RECIPE="Belum ada resep yang cocok. Coba tambah bahan atau ubah filter."
-    const val MODEL="Model pengenal bahan tidak dapat dimuat. Pasang ulang aplikasi SmartPantry, atau pilih bahan secara manual."
-    const val PHOTO_FAILED="Foto belum bisa diproses. Coba foto lain."
-    const val RECIPE_FAILED="Resep belum bisa dibuka. Coba lagi."
-    const val CAMERA_FAILED="Kamera tidak bisa dibuka. Pilih foto dari galeri."
+/** State mode jelajah (koleksi resep). Terpisah dari [PantryState] agar menjelajah tidak mengubah bahan pilihan. */
+data class BrowseState(val recipes: List<Recipe>? = null, val detail: Recipe? = null,
+    val busy: Boolean = false, val error: UiError? = null)
 
-    fun forPhoto(e: Throwable): String = when(e) {
-        is UnsupportedPhotoFormatException -> FORMAT
-        is ModelLoadException -> MODEL
-        is PhotoReadException -> e.message ?: PHOTO_FAILED
-        else -> PHOTO_FAILED
-    }
+fun errorFor(e: Throwable): UiError = when(e) {
+    is UnsupportedPhotoFormatException -> UiError.FORMAT
+    is ModelLoadException -> UiError.MODEL
+    is PhotoReadException -> e.error
+    else -> UiError.PHOTO_FAILED
 }
 
-class PantryViewModel(private val detector: IngredientDetector, private val repository: RecipeRepository): ViewModel() {
+/**
+ * @param featuredPool pasangan (id resep, kunci foto) untuk resep yang punya foto; dipakai "Coba masak ini".
+ */
+class PantryViewModel(private val detector: IngredientDetector, private val repository: RecipeRepository,
+    private val featuredPool: () -> List<Pair<Long,String>> = { emptyList() }, private val random: kotlin.random.Random = kotlin.random.Random.Default): ViewModel() {
     private val mutable=MutableStateFlow(PantryState())
     val state=mutable.asStateFlow()
     private val homeRecipes=MutableStateFlow<List<Recipe>>(emptyList())
     val featured=homeRecipes.asStateFlow()
+    private val browseMutable=MutableStateFlow(BrowseState())
+    val browse=browseMutable.asStateFlow()
     /** Tetap tampil di beranda walau state direset, karena masalah model tidak hilang sendiri. */
-    private val modelProblem=MutableStateFlow<String?>(null)
+    private val modelProblem=MutableStateFlow(false)
     val modelError=modelProblem.asStateFlow()
+    private val readyFlow=MutableStateFlow(false)
+    /** true setelah basis data, resep pilihan, dan model selesai disiapkan (dipakai layar pembuka). */
+    val ready: StateFlow<Boolean> = readyFlow.asStateFlow()
+
     init {
         viewModelScope.launch {
-            try { homeRecipes.value=listOf(272L,8396L).mapNotNull { repository.getRecipe(it) } }
-            catch(e: CancellationException) { throw e }
-            catch(e: Exception) { mutable.update { it.copy(error=Messages.RECIPE_FAILED) } }
-        }
-        viewModelScope.launch {
-            try { detector.warmUp() }
-            catch(e: CancellationException) { throw e }
-            catch(e: Exception) { modelProblem.value=Messages.MODEL }
+            val warm=async { try { detector.warmUp() } catch(e: CancellationException) { throw e } catch(e: Exception) { modelProblem.value=true } }
+            val featuredJob=async { loadFeatured() }
+            val all=async { try { browseMutable.update { it.copy(recipes=repository.browse()) } }
+                catch(e: CancellationException) { throw e } catch(e: Exception) { browseMutable.update { it.copy(recipes=emptyList(),error=UiError.RECIPE_FAILED) } } }
+            featuredJob.await(); all.await(); warm.await()
+            readyFlow.value=true
         }
     }
+
+    /** "Coba masak ini": dua resep acak yang punya foto, dengan foto hidangan yang berbeda. */
+    private suspend fun loadFeatured() {
+        try {
+            val picks=withContext(Dispatchers.Default) {
+                featuredPool().groupBy { it.second }.values.map { it.random(random).first }.shuffled(random)
+            }
+            val chosen=ArrayList<Recipe>()
+            for(id in picks) { repository.getRecipe(id)?.let { chosen+=it }; if(chosen.size==2) break }
+            homeRecipes.value=chosen
+        } catch(e: CancellationException) { throw e } catch(e: Exception) { homeRecipes.value=emptyList() }
+    }
+
     private var currentJob: Job?=null
     private var generation=0
 
+    /** Foto baru selalu memulai daftar bahan dari nol: bahan dari foto sebelumnya tidak dibawa. */
     fun processPhoto(source: PhotoSource, load: suspend () -> Bitmap) {
         currentJob?.cancel()
         val request=++generation
@@ -86,8 +105,8 @@ class PantryViewModel(private val detector: IngredientDetector, private val repo
                     totalMs=(System.nanoTime()-start)/1_000_000) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if(e is ModelLoadException) modelProblem.value=Messages.MODEL
-                if(request==generation) mutable.update { it.copy(busy=false,error=Messages.forPhoto(e)) }
+                if(e is ModelLoadException) modelProblem.value=true
+                if(request==generation) mutable.update { it.copy(busy=false,error=errorFor(e)) }
             }
         }
     }
@@ -105,21 +124,35 @@ class PantryViewModel(private val detector: IngredientDetector, private val repo
         currentJob=viewModelScope.launch {
             try { val matches=RecommendRecipes(repository)(selected); if(request==generation) mutable.update { it.copy(busy=false,matches=matches) } }
             catch(e: CancellationException) { throw e }
-            catch(e: Exception) { if(request==generation) mutable.update { it.copy(busy=false,error=Messages.RECIPE_FAILED) } }
+            catch(e: Exception) { if(request==generation) mutable.update { it.copy(busy=false,error=UiError.RECIPE_FAILED) } }
         }
     }
+    /** Detail resep dalam mode cari dari bahan (menampilkan ketersediaan bahan). */
     fun openRecipe(id: Long) {
         val request=++generation
         mutable.update { it.copy(detail=null,busy=true,error=null) }
         currentJob?.cancel()
         currentJob=viewModelScope.launch {
             try { val recipe=repository.getRecipe(id); if(request==generation) mutable.update { it.copy(detail=recipe,busy=false,
-                error=if(recipe==null) "Resep tidak ditemukan." else null) } }
+                error=if(recipe==null) UiError.RECIPE_NOT_FOUND else null) } }
             catch(e: CancellationException) { throw e }
-            catch(e: Exception) { if(request==generation) mutable.update { it.copy(busy=false,error=Messages.RECIPE_FAILED) } }
+            catch(e: Exception) { if(request==generation) mutable.update { it.copy(busy=false,error=UiError.RECIPE_FAILED) } }
         }
     }
-    fun error(message: String) { mutable.update { it.copy(error=message) } }
+    private var browseJob: Job?=null
+    /** Detail resep dalam mode jelajah: tidak membaca atau mengubah bahan pilihan. */
+    fun openBrowseRecipe(id: Long) {
+        browseJob?.cancel()
+        browseMutable.update { it.copy(detail=null,busy=true,error=null) }
+        browseJob=viewModelScope.launch {
+            try { val recipe=repository.getRecipe(id)
+                browseMutable.update { it.copy(detail=recipe,busy=false,error=if(recipe==null) UiError.RECIPE_NOT_FOUND else null) } }
+            catch(e: CancellationException) { throw e }
+            catch(e: Exception) { browseMutable.update { it.copy(busy=false,error=UiError.RECIPE_FAILED) } }
+        }
+    }
+    fun error(error: UiError) { mutable.update { it.copy(error=error) } }
     fun clearError() { mutable.update { it.copy(error=null) } }
+    /** Mengosongkan foto, bahan pilihan, dan hasil rekomendasi. */
     fun reset() { generation++; currentJob?.cancel(); mutable.value=PantryState() }
 }

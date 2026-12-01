@@ -2,6 +2,7 @@ package id.smartpantry.app
 
 import android.app.Application
 import id.smartpantry.app.presentation.PhotoMemory
+import id.smartpantry.app.presentation.SettingsStore
 import id.smartpantry.data.*
 import id.smartpantry.domain.*
 
@@ -16,4 +17,5 @@ class SmartPantryApplication : Application() {
     val database by lazy { RecipeDatabase.open(this) }
     val recipes: RecipeRepository by lazy { LocalRecipeRepository(database.dao()) }
     val detector: IngredientDetector by lazy { LiteRtIngredientDetector(this) }
+    val settings by lazy { SettingsStore(this) }
 }

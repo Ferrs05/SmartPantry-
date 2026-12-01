@@ -62,6 +62,8 @@ interface RecipeRepository {
     /** Ringkasan resep (judul, kategori, love, id bahan) yang memuat minimal satu bahan; isi lengkap lewat [getRecipe]. */
     suspend fun findCandidates(ingredientIds: Set<Int>): List<Recipe>
     suspend fun getRecipe(id: Long): Recipe?
+    /** Ringkasan semua resep untuk mode jelajah koleksi (tanpa teks bahan dan langkah). */
+    suspend fun browse(): List<Recipe> = emptyList()
     suspend fun count(): Int
 }
 data class RecipeMatch(val recipe: Recipe, val matchedIds: Set<Int>, val missingIds: Set<Int>) {

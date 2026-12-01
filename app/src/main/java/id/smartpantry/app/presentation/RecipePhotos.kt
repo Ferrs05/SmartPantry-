@@ -22,8 +22,9 @@ import org.json.JSONObject
 internal data class DishPhoto(val key: String, val asset: String, val dishName: String,
     val author: String, val license: String, val licenseUrl: String, val sourceUrl: String, val changes: String)
 
-/** Offline index. Unknown recipes have no photo; there is deliberately no category fallback. */
-internal class PhotoCatalog(context: Context) {
+/** Indeks offline. Resep tanpa foto memakai ikon bahan utama; tidak ada foto kategori sebagai pengganti. */
+internal class PhotoCatalog(private val appContext: Context) {
+    private val context get()=appContext
     private val sources=JSONObject(context.assets.open("photo_sources.json").bufferedReader().use { it.readText() })
     private val index=JSONObject(context.assets.open("photo_index.json").bufferedReader().use { it.readText() })
     private val records by lazy {
@@ -37,6 +38,18 @@ internal class PhotoCatalog(context: Context) {
     fun recipe(id: Long): DishPhoto? = photo(index.getJSONObject("recipes").optString(id.toString()))
     fun category(name: String): DishPhoto? = photo(index.getJSONObject("categories").optString(name.lowercase()))
     fun all(): List<DishPhoto> = records.values.toList()
+    /** (id resep, kunci foto) untuk semua resep yang punya foto hidangan. */
+    fun recipesWithPhoto(): List<Pair<Long,String>> = index.getJSONObject("recipes").let { r ->
+        r.keys().asSequence().map { it.toLong() to r.getString(it) }.filter { it.second in records }.toList() }
+    private val ingredientRecords by lazy {
+        val json=JSONObject(appContext.assets.open("ingredient_photos.json").bufferedReader().use { it.readText() })
+        json.keys().asSequence().associate { key -> key.toInt() to json.getJSONObject(key).let {
+            DishPhoto("bahan_$key",it.getString("asset"),id.smartpantry.domain.Ingredients.names[key.toInt()],it.getString("author"),
+                it.getString("license"),it.getString("licenseUrl"),it.getString("sourceUrl"),it.getString("changes")) } }
+    }
+    /** Foto bahan mentah untuk ubin "Mulai dari bahan" (urutan kelas model). */
+    fun ingredient(classId: Int): DishPhoto? = ingredientRecords[classId]
+    fun ingredientPhotos(): List<DishPhoto> = ingredientRecords.values.toList()
     companion object {
         @Volatile private var instance: PhotoCatalog?=null
         fun get(context: Context): PhotoCatalog = instance ?: synchronized(this) {

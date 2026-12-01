@@ -1,7 +1,9 @@
 <resources>
+    <!-- windowBackground sama dengan latar layar pembuka agar tidak ada kilatan putih saat aplikasi dibuka. -->
     <style name="Theme.SmartPantry" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 </resources>

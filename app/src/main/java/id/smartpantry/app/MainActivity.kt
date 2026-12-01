@@ -17,9 +17,10 @@ class MainActivity: ComponentActivity() {
         setContent {
             val vm: PantryViewModel=viewModel(factory=object: ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T: ViewModel> create(modelClass: Class<T>): T = PantryViewModel(app.detector,app.recipes) as T
+                override fun <T: ViewModel> create(modelClass: Class<T>): T = PantryViewModel(app.detector,app.recipes,
+                    featuredPool={ PhotoCatalog.get(app).recipesWithPhoto() }) as T
             })
-            SmartPantryTheme { PantryApp(vm) }
+            SmartPantryRoot(vm,app.settings)
         }
     }
 }

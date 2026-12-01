@@ -10,11 +10,13 @@ import org.junit.Test
 import java.io.FileInputStream
 
 class CameraFlowTest {
-    @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    val compose=createAndroidComposeRule<MainActivity>()
+    @get:Rule val rules: org.junit.rules.RuleChain=org.junit.rules.RuleChain.outerRule(DefaultSettingsRule()).around(compose)
     @Test fun emulatorCameraCaptureReachesDetectionResults() {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         instrumentation.uiAutomation.executeShellCommand("pm grant ${instrumentation.targetContext.packageName} android.permission.CAMERA")
             .use { fd -> FileInputStream(fd.fileDescriptor).use { it.readBytes() } }
+        compose.waitForHome()
         compose.onNodeWithTag("cameraButton").performClick()
         compose.waitUntil(30000) {
             compose.onAllNodes(hasText("Ambil foto")).fetchSemanticsNodes().any {

@@ -1,0 +1,200 @@
+{
+  "0": {
+    "asset": "ingredients/0.webp",
+    "title": "Raw chicken thighs.jpg",
+    "author": "gran",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Raw_chicken_thighs.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 8434,
+    "sha256": "3a699bcaeee1212cffc3b1dea1ec5dcca1d666f614d32d47b4ee8695fd879278"
+  },
+  "1": {
+    "asset": "ingredients/1.webp",
+    "title": "Shallots-Whole.jpg",
+    "author": "Evan-Amos",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Shallots-Whole.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 14134,
+    "sha256": "27eed9ee22558d8100bb63f08b0806cee217101d1aebe56f056dbb9a2d350462"
+  },
+  "2": {
+    "asset": "ingredients/2.webp",
+    "title": "Liat Portal for Foodie Disorder - Garlic Bulbs and Cloves.jpg",
+    "author": "HaJunkiyada",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Garlic_Bulbs_and_Cloves.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 20600,
+    "sha256": "bc7f3ebdde9f449a87f07b92c34bd07400f0c67e6d7b2fff9073d968e59fd9d7"
+  },
+  "3": {
+    "asset": "ingredients/3.webp",
+    "title": "Fresh red chilli.jpg",
+    "author": "Rukkyah",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fresh_red_chilli.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 42734,
+    "sha256": "e577b441bcbbcf4d7e475ec7fdb83cd5dff67c824fb0df82fec11b7399771d48"
+  },
+  "4": {
+    "asset": "ingredients/4.webp",
+    "title": "Tomato je.jpg",
+    "author": "Softeis",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tomato_je.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 8970,
+    "sha256": "9df18792c0734b41046a18466995313b0756b167b7a02d4c52e9f72703e09239"
+  },
+  "5": {
+    "asset": "ingredients/5.webp",
+    "title": "Egg cartons with chicken eggs 03.jpg",
+    "author": "Krzysztof Golik",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Egg_cartons_with_chicken_eggs_03.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 29376,
+    "sha256": "fec41991432f2a3555a511b247637fc40d17f04e886209e5a5f87a5506c1d272"
+  },
+  "6": {
+    "asset": "ingredients/6.webp",
+    "title": "Tahu putih.JPG",
+    "author": "Sakurai Midori",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tahu_putih.JPG",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 14082,
+    "sha256": "7b14a3065c5670b9ba4bd0c6ca7131ccbfc9d9e42ce4735b622761a4410a881d"
+  },
+  "7": {
+    "asset": "ingredients/7.webp",
+    "title": "Tempeh 003.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tempeh_003.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 13224,
+    "sha256": "5efdda44baa9aa2a05549175fbf7b792933924cb256558fb5a2ea89bed363f40"
+  },
+  "8": {
+    "asset": "ingredients/8.webp",
+    "title": "Ikan ikan segar segar TPI.jpg",
+    "author": "Nafisaacdr",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ikan_ikan_segar_segar_TPI.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 33072,
+    "sha256": "5bdff6a6d9792e9192fee3ec7051e2b4dbbc5e7185c09bba74835f7ab61d595e"
+  },
+  "9": {
+    "asset": "ingredients/9.webp",
+    "title": "Air fried corn-on-the-cob (United States).jpg",
+    "author": "NeoBatfreak",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Air_fried_corn-on-the-cob_(United_States).jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 32744,
+    "sha256": "72b705fecba52da005ff0832e1c22576ef0bf340940fd70e0722bc307b0934d7"
+  },
+  "10": {
+    "asset": "ingredients/10.webp",
+    "title": "Carrots at Ljubljana Central Market.JPG",
+    "author": "domdomegg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Carrots_at_Ljubljana_Central_Market.JPG",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 23130,
+    "sha256": "a83830928ab945d36e18d4991aa949d78feda67ba08dd215ae49c7b068502476"
+  },
+  "11": {
+    "asset": "ingredients/11.webp",
+    "title": "Spinach leaves.jpg",
+    "author": "Nillerdk",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Spinach_leaves.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 31426,
+    "sha256": "61fb3986f69b90b57e01041a4b89515b0168ee7131a8ea0fa2504a2e114fecf2"
+  },
+  "12": {
+    "asset": "ingredients/12.webp",
+    "title": "Food Market in Bizerte 03.jpg",
+    "author": "Kritzolina",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Food_Market_in_Bizerte_03.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 42136,
+    "sha256": "6be89a40cc33016ed23b08a8c849db36674df8d050e85f36e0f4e496b2c4324a"
+  },
+  "13": {
+    "asset": "ingredients/13.webp",
+    "title": "Long Bean.JPG",
+    "author": "David",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Long_Bean.JPG",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 41614,
+    "sha256": "290637e050d79e64037924a00f6f85d6de244d3ced8d693778f8a213709012df"
+  },
+  "14": {
+    "asset": "ingredients/14.webp",
+    "title": "Ipomoea aquatica (water spinach), harvested stems and leaves (SaatPilot).jpg",
+    "author": "Steffen Bauer (www.saatpilot.de)",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ipomoea_aquatica_(water_spinach),_harvested_stems_and_leaves_(SaatPilot).jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 32690,
+    "sha256": "94b7108d6bfdcbe41f72d8537280044100cd1fc1c341f0498919d1953a682604"
+  },
+  "15": {
+    "asset": "ingredients/15.webp",
+    "title": "Cabbage on farm.jpg",
+    "author": "Yusuf Muhammed Thanni",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cabbage_on_farm.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 40452,
+    "sha256": "92a175a67cd6a5bb4e3567e792aa54519115f96aab05d9903d63e22b80fbef5a"
+  },
+  "16": {
+    "asset": "ingredients/16.webp",
+    "title": "Aubergine-Varianten.JPG",
+    "author": "Grey Geezer",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aubergine-Varianten.JPG",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 24164,
+    "sha256": "16e9aa5ad3e338d1c70b5e0c22ace58bca9ca5a39149fed8e50125cd3a1f01ea"
+  },
+  "17": {
+    "asset": "ingredients/17.webp",
+    "title": "Solanum tuberosum Red Scarlett20170523 7825.jpg",
+    "author": "Bff",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Solanum_tuberosum_Red_Scarlett20170523_7825.jpg",
+    "changes": "Dipotong persegi, diperkecil, dikonversi ke WebP.",
+    "bytes": 19772,
+    "sha256": "25e424f16fb4071838ff67b1bac4548deee25691e69b1ea7faeaa839d2cebea5"
+  }
+}

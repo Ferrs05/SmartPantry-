@@ -52,3 +52,13 @@ Implementasi disesuaikan dengan rancangan Laporan Tahap 1 revisi 3. Laporan itu 
 - **Tema gelap.** Latar dan outline netral; warna status hijau, merah, dan abu menyesuaikan tema.
 
 Bukti: 21 unit test domain lulus, 11 tes instrumentasi lulus di emulator API 37, dan lint 0 error (13 warning lama). Pengecekan manual di emulator: Foto ulang (kamera dan galeri), Tambah manual, Buka pengaturan, daftar 6.175 resep, dan tema gelap.
+
+## Versi 0.5.0: mode jelajah, pengaturan, dan layar pembuka (1 Desember 2026)
+
+- **Dua mode yang terpisah.** *Cari dari bahan* (foto, galeri, atau pilih bahan) menyimpan bahan pilihan di `PantryState` dan menampilkan ketersediaan bahan. *Jelajah* (tab Resep, ubin "Mulai dari bahan", "Coba masak ini") memakai `BrowseState` tanpa tanda tersedia/belum dimiliki. Sebelumnya ubin kategori di beranda memilih bahan secara diam-diam, sehingga tampak seolah pengguna punya ayam.
+- **Data bahan pilihan** hanya ada di memori ViewModel. Foto baru selalu mengganti daftar sebelumnya, dan semuanya hilang saat proses aplikasi berakhir. Yang disimpan ke penyimpanan hanya tema dan bahasa (SharedPreferences `smartpantry_settings`).
+- **Navigasi bawah:** Beranda, Resep (koleksi 7.415 resep dengan pencarian, kategori, filter bahan, dan urutan terpopuler atau A–Z), dan Pengaturan (tema Ikuti sistem/Terang/Gelap, bahasa Indonesia/English, info aplikasi, kredit foto).
+- **Beranda:** tombol tanpa panah, carousel 18 bahan (foto bahan mentah Commons, `tools/prepare_ingredient_photos.py`) yang bergeser otomatis setiap ±3 detik, kartu Koleksi resep, dan 2 resep acak berfoto pada "Coba masak ini". Kredit foto dipindah ke Pengaturan.
+- **Layar pembuka:** logo SmartPantry 160 dp di tengah, selaras dengan splash sistem Android 12+ yang juga mengikuti tema aplikasi (`UiModeManager.setApplicationNightMode`).
+- **Bahasa:** semua teks UI ada di `Strings.kt`. Isi resep tetap berbahasa Indonesia.
+- Bukti: 21 unit test, 13 tes instrumentasi (termasuk "scan ayam lalu telur hanya menyisakan telur" dan "menjelajah tidak mengubah bahan pilihan"), lint 0 error. APK release 0.5.0 berukuran 59,1 MB.

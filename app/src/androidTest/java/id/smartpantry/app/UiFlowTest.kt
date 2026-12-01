@@ -10,7 +10,8 @@ import org.junit.Test
 import org.junit.Assert.assertTrue
 
 class UiFlowTest {
-    @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    val compose=createAndroidComposeRule<MainActivity>()
+    @get:Rule val rules: org.junit.rules.RuleChain=org.junit.rules.RuleChain.outerRule(DefaultSettingsRule()).around(compose)
     private fun screenshot(name: String) {
         compose.waitForIdle()
         val instrument=InstrumentationRegistry.getInstrumentation()
@@ -23,6 +24,7 @@ class UiFlowTest {
         bitmap.recycle()
     }
     @Test fun manualIngredientsEnableRecipeSearch() {
+        compose.waitForHome()
         screenshot("real-photo-home")
         compose.onNodeWithTag("manualButton").performScrollTo().performClick()
         compose.onNodeWithTag("searchRecipes").assertIsNotEnabled()
@@ -41,7 +43,7 @@ class UiFlowTest {
         screenshot("real-photo-filter")
         compose.onNodeWithText("Tampilkan resep").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("zzzz-no-recipe")
-        compose.onNodeWithText(id.smartpantry.app.presentation.Messages.NO_RECIPE).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(id.smartpantry.app.presentation.UiStrings(id.smartpantry.app.presentation.AppLanguage.ID).noRecipe).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("recipeFilters").performScrollTo().performClick()
         compose.onNodeWithText("Hapus filter").performClick()
         compose.onAllNodes(hasText("bahan tersedia",substring=true)).onFirst().performClick()

@@ -22,7 +22,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable fun CameraScreen(onPhoto: (Bitmap)->Unit,onError: (String)->Unit) {
+@Composable fun CameraScreen(onPhoto: (Bitmap)->Unit,onError: (UiError)->Unit) {
+    val strings=LocalStrings.current
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val previewView=remember { PreviewView(context) }
@@ -45,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                 val preview=Preview.Builder().build().also { it.surfaceProvider=previewView.surfaceProvider }
                 provider.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,preview,capture)
                 ready=true
-            } catch(e: Exception) { latestError(Messages.CAMERA_FAILED) }
+            } catch(e: Exception) { latestError(UiError.CAMERA_FAILED) }
         },ContextCompat.getMainExecutor(context))
         onDispose { active.set(false); disposed=true; cameraProvider?.unbind(capture); cameraProvider?.unbindAll(); executor.shutdown() }
     }
@@ -62,15 +63,15 @@ import java.util.concurrent.atomic.AtomicBoolean
                             if(active.get()) latestPhoto(photo) else photo.recycle()
                         }
                     } catch(e: Exception) {
-                        ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError(Messages.PHOTO_FAILED) } }
+                        ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError(UiError.PHOTO_FAILED) } }
                     } finally { image.close() }
                 }
                 override fun onError(exception: ImageCaptureException) {
-                    ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError("Pengambilan foto gagal. Coba lagi.") } }
+                    ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError(UiError.CAPTURE_FAILED) } }
                 }
             })
         },enabled=ready && !capturing,modifier=Modifier.align(Alignment.BottomCenter).padding(24.dp).heightIn(min=56.dp)) {
-            Text(if(capturing) "Mengambil foto…" else "Ambil foto")
+            Text(if(capturing) strings.capturing else strings.takePhoto)
         }
     }
 }
