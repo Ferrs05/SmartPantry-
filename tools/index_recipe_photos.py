@@ -75,8 +75,44 @@ RULES=[
  ('ikan_goreng',r'(ikan|kakap|nila|gurame|gurami|mas).*goreng',r'lele|teri|tepung|fillet|saus|saos|balado|kecap|asam|tongkol|bandeng|bakar|pesmol|tenggiri|tuna'),
  ('capcay',r'capcay|cap cay|cap cai',r'goreng|seafood|udang|bakso|sosis|kekian'),
 ]
+# Putaran 2: aturan baru didahulukan; tetap konservatif (kombinasi yang tidak terlihat di foto dikecualikan).
+NEW_RULES=[
+ ('ayam_penyet',r'ayam.*penyet|penyet.*ayam',r'tahu|tempe|terong'),
+ ('ayam_suwir',r'ayam.*suwir|suwir.*ayam',r'nasi|mie|mi |bubur|tahu|tempe|telur|roti|lumpia|risol'),
+ ('gulai_ayam',r'gulai.*ayam|ayam.*gulai',r'tahu|tempe|telur|nangka|singkong|ceker|usus|ampela'),
+ ('kari_ayam',r'(kari|kare|curry).*ayam|ayam.*(kari|kare|curry)',r'tahu|tempe|telur|mie|mi |nasi|jepang|japanese|ceker|katsu'),
+ ('rendang_ayam',r'rendang.*ayam|ayam.*rendang',r'tahu|tempe|telur|ceker'),
+ ('pepes_ayam',r'pepes.*ayam',r'tahu|ikan|jamur|telur|tempe'),
+ ('ayam_betutu',r'betutu',r'telur|tahu|tempe|ikan'),
+ ('tumis_kangkung',r'(tumis|cah|oseng|ca) kangkung|kangkung.*(tumis|cah|oseng|belacan|terasi)',r'tempe|tahu|udang|cumi|daging|ayam|bakso|baso|jagung|telur|ikan|teri'),
+ ('sayur_bayam',r'(sayur|bening|sop|sup).*bayam|bayam.*bening',r'tempe|tahu|\bayam\b|telur|santan|udang|kentang|ikan|bakso|tongkol|teri|salmon|tuna'),
+ ('oseng_tempe',r'(oseng|tumis|cah|osengan) tempe|tempe.*(oseng|tumis)',r'tahu|teri|ayam|udang|telur|daging|kentang|terong|tauge|toge|kering|orek'),
+ ('orak_arik_telur',r'orak.*arik|scrambled',r'tahu|tempe|ayam|udang|sosis|bakso|baso|kornet|sayur|wortel|kol|buncis|jagung|brokoli|sawi|kacang|mie|mi |nasi|cumi|ikan|teri|kangkung|bayam|tomat|kentang|jamur'),
+ ('tahu_bulat',r'tahu bulat',r''),
+ ('tongkol_balado',r'(tongkol|cakalang).*balado|balado.*(tongkol|cakalang)',r'tahu|tempe|telur|kentang|terong|nasi'),
+ ('ikan_kembung',r'kembung.*(goreng|balado|sambal|sambel)|(goreng|balado|sambal|sambel).*kembung',r'kuah|sup|sop|pindang|pepes|bakar|santan|gulai|tahu|tempe'),
+ ('pindang_patin',r'pindang.*patin|patin.*pindang',r'tahu|tempe'),
+ ('gulai_ikan',r'gulai.*(ikan|patin|kakap|tongkol|kembung|nila|tenggiri)',r'tahu|tempe|ayam|telur'),
+ ('sup_ikan',r'(sup|sop) (ikan|kakap|gurame|gurami|nila|patin|tenggiri|kepala ikan)',r'bakso|baso|krim|cream|jagung|tahu|tempe|telur'),
+ ('bandeng_presto',r'bandeng.*presto|presto.*bandeng',r''),
+ ('ikan_nila_goreng',r'(nila|mujair).*goreng|goreng.*(nila|mujair)',r'tepung|saus|saos|asam|kecap|balado|sambal|bakar|fillet|crispy'),
+ ('tempe_penyet',r'(sambal|sambel) tempe',r'tahu|ayam|teri|kering|goreng|balado|kecap|ijo|hijau|santan|kuah|udang'),
+]
+RULES=NEW_RULES+RULES
+# Penjaga judul: hidangan dengan kata ini hanya boleh memakai foto hidangan yang sama jenisnya.
+TITLE_GUARD=[
+ (r'\bnasi\b',{'nasi_goreng_ayam','nasi_tim_ayam'}),
+ (r'\b(mie|mi|bihun|kwetiau|spaghetti|spageti|pasta|makaroni|macaroni)\b',{'mie_ayam'}),
+ (r'\bbubur\b',{'bubur_ayam'}),
+ (r'\b(bakso|baso)\b',{'tahu_bakso'}),
+ (r'\bnugget\b',{'ayam_nugget'}),
+ (r'teriyaki|pizza|burger|sandwich|salad|\broti\b|kimchi|quiche|sushi|dimsum|siomay|lumpia|risol|martabak|pempek|kebab|steak|keto',set()),
+]
+def guarded(dish,t): return all(dish in allowed for pat,allowed in TITLE_GUARD if re.search(pat,t))
 names={'home':'Sayuran segar di pasar Jakarta','ayam_rica':'Ayam rica-rica','pepes_mas':'Pepes ikan mas',
-       'tempe_sambal':'Sambal goreng tempe','ayam_nugget':'Nugget ayam','ayam_rujak':'Ayam bumbu rujak'}
+       'tempe_sambal':'Sambal goreng tempe','ayam_nugget':'Nugget ayam','ayam_rujak':'Ayam bumbu rujak',
+       'oseng_tempe':'Oseng tempe','orak_arik_telur':'Telur orak-arik','tahu_bulat':'Tahu bulat','ikan_nila_goreng':'Ikan nila goreng',
+       'bandeng_presto':'Bandeng presto','sup_ikan':'Sup ikan','sayur_bayam':'Sayur bening bayam'}
 for k,v in sources.items(): v['dishName']=names.get(k,k.replace('_',' ').capitalize())
 # Reject combinations and preparations not visible in the selected photograph.
 EXTRA_EXCLUDES={
@@ -103,7 +139,7 @@ audit=[];counts=collections.Counter()
 for rid,title,category,loves in rows:
     t=normalized(title); key=None
     for dish,include,exclude in RULES:
-        if dish in sources and re.search(include,t) and not (exclude and re.search(exclude,t)) and not re.search(EXTRA_EXCLUDES.get(dish,r'(?!)'),t):
+        if dish in sources and guarded(dish,t) and re.search(include,t) and not (exclude and re.search(exclude,t)) and not re.search(EXTRA_EXCLUDES.get(dish,r'(?!)'),t):
             key=dish;break
     if key: index['recipes'][str(rid)]=key;counts[key]+=1
     audit.append({'id':rid,'title':title,'category':category,'loves':loves,'photo':key or ''})

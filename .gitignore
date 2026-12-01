@@ -43,3 +43,4 @@ test-evidence/*
 !test-evidence/instrumentation-photo-delivery.log
 
 !test-evidence/recipe-scan18-audit.csv
+!test-evidence/recipe-report-audit.csv

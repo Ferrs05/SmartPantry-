@@ -16,7 +16,7 @@ class RuntimeTest {
         val db=RecipeDatabase.open(context)
         try {
             val repo=LocalRecipeRepository(db.dao())
-            assertEquals(713,repo.count())
+            assertEquals(7415,repo.count())
             val matches=RecommendRecipes(repo)(setOf(0,1,2,3))
             assertTrue(matches.isNotEmpty())
             assertTrue(matches.first().coverage>0)
@@ -24,6 +24,21 @@ class RuntimeTest {
             assertTrue(recipe.steps.isNotEmpty())
             assertTrue(recipe.sourceUrl.startsWith("https://cookpad.com/"))
             assertEquals(recipe.ingredientIds.size,recipe.ingredientIds.toSet().size)
+        } finally { db.close() }
+    }
+    @Test fun recommendationWithoutThresholdStaysFast()= runBlocking {
+        // M6 tanpa ambang: bahan umum bisa mencocokkan ribuan resep, daftar tetap harus cepat dihitung.
+        val db=RecipeDatabase.open(context)
+        try {
+            val repo=LocalRecipeRepository(db.dao())
+            RecommendRecipes(repo)(setOf(1))  // pemanasan: salin aset database saat pertama dibuka
+            val start=System.nanoTime()
+            val matches=RecommendRecipes(repo)(setOf(0,1,2,3,4,5))
+            val ms=(System.nanoTime()-start)/1_000_000
+            android.util.Log.i("SmartPantryPerf","M6 ${matches.size} resep dalam $ms ms")
+            assertTrue(matches.size>1000)
+            assertTrue(matches.zipWithNext().all { (a,b) -> a.coverage>=b.coverage })
+            assertTrue("M6 terlalu lambat: $ms ms",ms<2000)
         } finally { db.close() }
     }
     @Test fun bundledV2RunsOnCpuAndReturnsValidBounds()= runBlocking {

@@ -20,9 +20,14 @@ data class RecipeIngredient(val resepId: Long, val bahanId: Int)
 data class RecipeWithIngredients(@Embedded val recipe: RecipeEntity,
     @Relation(parentColumn="id",entityColumn="resepId",entity=RecipeIngredient::class)
     val links: List<RecipeIngredient>)
+/** Baris ringkas untuk M6: tanpa daftar bahan dan langkah, agar ribuan kandidat tetap cepat dimuat. */
+data class CandidateRow(val id: Long, val title: String, val category: String, val loves: Int, val bahanIds: String)
 @Dao interface RecipeDao {
-    @Transaction @Query("SELECT * FROM resep WHERE id IN (SELECT resepId FROM resep_bahan WHERE bahanId IN (:ids))")
-    suspend fun candidates(ids: List<Int>): List<RecipeWithIngredients>
+    @Query("""SELECT r.id, r.title, r.category, r.loves, GROUP_CONCAT(rb.bahanId) AS bahanIds
+        FROM resep r JOIN resep_bahan rb ON rb.resepId = r.id
+        WHERE r.id IN (SELECT resepId FROM resep_bahan WHERE bahanId IN (:ids))
+        GROUP BY r.id""")
+    suspend fun candidates(ids: List<Int>): List<CandidateRow>
     @Transaction @Query("SELECT * FROM resep WHERE id=:id")
     suspend fun get(id: Long): RecipeWithIngredients?
     @Query("SELECT COUNT(*) FROM resep") suspend fun count(): Int
@@ -31,13 +36,16 @@ data class RecipeWithIngredients(@Embedded val recipe: RecipeEntity,
 abstract class RecipeDatabase : RoomDatabase() {
     abstract fun dao(): RecipeDao
     companion object {
-        fun open(context: Context) = Room.databaseBuilder(context,RecipeDatabase::class.java,"resep-scan18-v1.db")
+        fun open(context: Context) = Room.databaseBuilder(context,RecipeDatabase::class.java,"resep-laporan-v1.db")
             .createFromAsset("resep.db").build()
     }
 }
 class LocalRecipeRepository(private val dao: RecipeDao): RecipeRepository {
     override suspend fun findCandidates(ingredientIds: Set<Int>) = withContext(Dispatchers.IO) {
-        if (ingredientIds.isEmpty()) emptyList() else dao.candidates(ingredientIds.toList()).map { it.toDomain() }
+        if (ingredientIds.isEmpty()) emptyList() else dao.candidates(ingredientIds.toList()).map { row ->
+            Recipe(row.id,row.title,emptyList(),emptyList(),row.category,row.loves,"",
+                row.bahanIds.split(',').map { it.toInt() }.toSet(),emptyList())
+        }
     }
     override suspend fun getRecipe(id: Long) = dao.get(id)?.toDomain()
     override suspend fun count() = dao.count()

@@ -6,13 +6,18 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
+import id.smartpantry.domain.UnsupportedPhotoFormatException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+
+/** Pesan berbahasa Indonesia yang aman ditampilkan langsung ke pengguna. */
+class PhotoReadException(message: String): Exception(message)
 
 object PhotoLoader {
     fun load(context: Context, uri: Uri): Bitmap {
         val resolver=context.contentResolver
-        require(resolver.getType(uri) in setOf("image/jpeg","image/png")) { "Pilih gambar JPEG atau PNG" }
+        // Tabel 4.2 M1: hanya image/jpeg dan image/png yang diteruskan ke prapemrosesan.
+        if(resolver.getType(uri) !in setOf("image/jpeg","image/png")) throw UnsupportedPhotoFormatException()
         // Bounded read prevents loading an arbitrarily large attachment into memory.
         val bytes=resolver.openInputStream(uri)?.use { stream ->
             val result=ByteArrayOutputStream()
@@ -24,16 +29,16 @@ object PhotoLoader {
             }
             result.toByteArray()
         }
-            ?: error("Foto tidak dapat dibuka")
-        require(bytes.size<=20*1024*1024) { "Ukuran foto maksimal 20 MB" }
+            ?: throw PhotoReadException("Foto tidak dapat dibuka.")
+        if(bytes.size>20*1024*1024) throw PhotoReadException("Ukuran foto maksimal 20 MB.")
         val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-        require(bounds.outWidth>0 && bounds.outHeight>0) { "File gambar rusak" }
+        if(bounds.outWidth<=0 || bounds.outHeight<=0) throw PhotoReadException("File foto rusak. Coba foto lain.")
         var sample=1
         while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1600) sample*=2
         val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,
             BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.ARGB_8888 })
-            ?: error("Foto tidak dapat dibaca")
+            ?: throw PhotoReadException("Foto tidak dapat dibaca. Coba foto lain.")
         val exif=ExifInterface(ByteArrayInputStream(bytes))
         val matrix=Matrix().apply {
             if(exif.isFlipped) postScale(-1f,1f)

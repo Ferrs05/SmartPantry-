@@ -39,22 +39,47 @@ class DomainTest {
     private fun output(vararg classes: Int): FloatArray {
         val n=classes.size
         return FloatArray(22*n).also { a ->
-            classes.forEachIndexed { i,c -> a[i]=256f;a[n+i]=256f;a[2*n+i]=100f;a[3*n+i]=100f;a[(4+c)*n+i]=.9f-i*.1f }
+            classes.forEachIndexed { i,c -> a[i]=.5f;a[n+i]=.5f;a[2*n+i]=100f/512;a[3*n+i]=100f/512;a[(4+c)*n+i]=.9f-i*.1f }
         }
     }
     @Test fun sameClassOverlapsAreSuppressed() { assertEquals(1,YoloDecoder().decode(output(0,0),2,Letterbox(512,512)).size) }
     @Test fun differentClassesAreNotSuppressed() { assertEquals(2,YoloDecoder().decode(output(0,1),2,Letterbox(512,512)).size) }
     @Test fun belowThresholdRemoved() { val a=output(0);a[4]=.24f;assertTrue(YoloDecoder().decode(a,1,Letterbox(512,512)).isEmpty()) }
     @Test fun nonFiniteCoordinatesRemoved() { val a=output(0);a[0]=Float.NaN;assertTrue(YoloDecoder().decode(a,1,Letterbox(512,512)).isEmpty()) }
-    @Test fun outputIsChannelMajorPixelCoordinates() { val d=YoloDecoder().decode(output(17),1,Letterbox(512,512)).single(); assertEquals(17,d.classId);assertEquals(Box(206f,206f,306f,306f),d.box) }
+    @Test fun outputIsChannelMajorNormalizedCoordinates() { val d=YoloDecoder().decode(output(17),1,Letterbox(512,512)).single(); assertEquals(17,d.classId);assertEquals(Box(206f,206f,306f,306f),d.box) }
     @Test fun emptyIngredientsReturnNoRecipes() { assertTrue(runImmediate { RecommendRecipes(repository(recipe(1,setOf(0))))(emptySet()) }.isEmpty()) }
     @Test fun coverageIsRecipeIngredientsDenominator() { val match=runImmediate { RecommendRecipes(repository(recipe(1,setOf(0,1,2,3,4))))(setOf(0,1,2,3,9)) }.single();assertEquals(4f/5,match.coverage,.0001f);assertEquals(setOf(4),match.missingIds) }
     @Test fun rankByCoverageThenMatchesThenLoves() {
         val values=runImmediate { RecommendRecipes(repository(recipe(1,setOf(0,5,6)),recipe(2,setOf(0)),
             recipe(3,setOf(0,5),5),recipe(4,setOf(0,5),9)))(setOf(0,5)) }
-        assertEquals(listOf(4L,3L,2L),values.map { it.recipe.id })
+        assertEquals(listOf(4L,3L,2L,1L),values.map { it.recipe.id })
+    }
+    @Test fun noMinimumCoverageThreshold() {
+        // Laporan (M6): resep dengan minimal satu bahan cocok tetap tampil, walau skornya rendah.
+        val match=runImmediate { RecommendRecipes(repository(recipe(1,setOf(0,1,2,3,4))))(setOf(0)) }.single()
+        assertEquals(1f/5,match.coverage,.0001f)
     }
     @Test fun excludeRecipesWithoutOverlapOrSupportedIngredients() {
         assertTrue(runImmediate { RecommendRecipes(repository(recipe(1,emptySet()),recipe(2,setOf(3))))(setOf(0)) }.isEmpty())
+    }
+    @Test fun pixelCoordinatesNeedScaleOne() {
+        val a=output(3); for(k in 0 until 4) a[k]*=512f
+        assertEquals(Box(206f,206f,306f,306f),YoloDecoder(coordinateScale=1f).decode(a,1,Letterbox(512,512)).single().box)
+    }
+    @Test fun synonymsMapWholeWords() {
+        assertEquals(setOf(1),Ingredients.idsInLine("5 siung bawang merah"))
+        assertEquals(setOf(3),Ingredients.idsInLine("7 buah cabe rawit"))
+        assertEquals(setOf(5),Ingredients.idsInLine("2 butir telor"))
+        assertEquals(setOf(8),Ingredients.idsInLine("1 ekor ikan lele"))
+        assertEquals(setOf(12),Ingredients.idsInLine("1 batang daun bawang"))
+        assertTrue(Ingredients.idsInLine("1/2 bawang bombay").isEmpty())
+        assertTrue(Ingredients.idsInLine("secukupnya tahun baru").isEmpty())
+    }
+    @Test fun lineStatusMarksAvailableMissingAndCheckYourself() {
+        val unchecked=listOf("secukupnya garam")
+        assertEquals(LineStatus.AVAILABLE,lineStatus("2 potong tempe",unchecked,setOf(7)))
+        assertEquals(LineStatus.MISSING,lineStatus("1 ikat kangkung",unchecked,setOf(7)))
+        assertEquals(LineStatus.CHECK_YOURSELF,lineStatus("secukupnya garam",unchecked,setOf(7)))
+        assertEquals(LineStatus.CHECK_YOURSELF,lineStatus("2 sdm saus tiram",unchecked,setOf(7)))
     }
 }

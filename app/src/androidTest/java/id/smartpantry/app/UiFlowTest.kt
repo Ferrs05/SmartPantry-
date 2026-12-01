@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertTrue
 
 class UiFlowTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
@@ -30,7 +31,7 @@ class UiFlowTest {
         compose.onNodeWithText("Selesai").performClick()
         compose.onNodeWithTag("searchRecipes").assertIsEnabled().performClick()
         compose.waitUntil(30000) {
-            compose.onAllNodes(hasText("bahan terpetakan",substring=true)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("bahan tersedia",substring=true)).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Pilihan resep").assertIsDisplayed()
         screenshot("real-photo-recipes")
@@ -40,12 +41,15 @@ class UiFlowTest {
         screenshot("real-photo-filter")
         compose.onNodeWithText("Tampilkan resep").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("zzzz-no-recipe")
-        compose.onNodeWithText("Belum ada resep yang cocok. Coba ubah filter atau bahan pilihan.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(id.smartpantry.app.presentation.Messages.NO_RECIPE).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("recipeFilters").performScrollTo().performClick()
         compose.onNodeWithText("Hapus filter").performClick()
-        compose.onAllNodes(hasText("bahan terpetakan",substring=true)).onFirst().performClick()
+        compose.onAllNodes(hasText("bahan tersedia",substring=true)).onFirst().performClick()
         compose.waitUntil(10000) { compose.onAllNodes(hasTestTag("detailReady")).fetchSemanticsNodes().isNotEmpty() }
         screenshot("real-photo-detail")
+        // KF-06: bahan dipilih (Ayam) bertanda tersedia; bumbu di luar 18 kelas bertanda "cek sendiri".
+        assertTrue(compose.onAllNodes(hasTestTag("status-available"),useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("detailList").performScrollToNode(hasTestTag("checkYourself"))
         compose.onNodeWithTag("detailList").performScrollToIndex(3)
         compose.onNodeWithText("Bahan lengkap").performScrollTo().assertIsDisplayed()
     }

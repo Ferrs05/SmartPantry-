@@ -14,9 +14,13 @@ data class Letterbox(val originalWidth: Int, val originalHeight: Int, val size: 
         ((cx+w/2-padLeft)/scale).coerceIn(0f, originalWidth.toFloat()),
         ((cy+h/2-padTop)/scale).coerceIn(0f, originalHeight.toFloat()))
 }
+/**
+ * Pascaproses M4 (Tabel 4.2). Baris 0..3 keluaran model berisi cx, cy, w, h ternormalisasi 0..1 (Tabel 4.3),
+ * jadi dikali [coordinateScale] (512) sebelum padding letterbox dikurangi dan skala dikembalikan.
+ * Tidak ada kanal objectness tambahan.
+ */
 class YoloDecoder(private val confidence: Float = .25f, private val nmsIou: Float = .7f,
-    private val maxDetections: Int = 300) {
-    // v2 LiteRT export uses xywh in input pixels; no extra objectness channel.
+    private val maxDetections: Int = 300, private val coordinateScale: Float = 512f) {
     fun decode(output: FloatArray, anchors: Int, transform: Letterbox): List<Detection> {
         require(output.size == (4+Ingredients.names.size)*anchors)
         val candidates = ArrayList<Detection>()
@@ -28,7 +32,7 @@ class YoloDecoder(private val confidence: Float = .25f, private val nmsIou: Floa
                 if (next > score) { score = next; classId = c }
             }
             if (!score.isFinite() || score < confidence) continue
-            val xywh = FloatArray(4) { output[it*anchors+i] }
+            val xywh = FloatArray(4) { output[it*anchors+i] * coordinateScale }
             if (xywh.any { !it.isFinite() } || xywh[2] <= 0 || xywh[3] <= 0) continue
             val box = transform.restore(xywh[0], xywh[1], xywh[2], xywh[3])
             if (box.right > box.left && box.bottom > box.top) candidates += Detection(classId,score,box)

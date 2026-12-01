@@ -11,20 +11,32 @@ import androidx.compose.ui.text.font.Font
 import id.smartpantry.app.R
 import androidx.compose.ui.unit.sp
 
+/** Warna subbab 4.4: biru untuk aksi utama dan kotak deteksi, hijau untuk bahan tersedia, abu untuk "cek sendiri". */
+object SpColors {
+    val Blue=Color(0xFF4A6FA5)
+    // Warna status mengikuti tema agar kontras teks tetap cukup di mode gelap.
+    val Available @Composable get()=if(isSystemInDarkTheme()) Color(0xFF8FD694) else Color(0xFF2E7D32)
+    val AvailableContainer @Composable get()=if(isSystemInDarkTheme()) Color(0xFF1F3A25) else Color(0xFFE3F1E4)
+    val Missing @Composable get()=if(isSystemInDarkTheme()) Color(0xFFF2A1A1) else Color(0xFFC62828)
+    val MissingContainer @Composable get()=if(isSystemInDarkTheme()) Color(0xFF4A2224) else Color(0xFFFBE4E4)
+    val Unchecked @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
+}
+
 @Composable fun SmartPantryTheme(content: @Composable () -> Unit) {
     val editorial=FontFamily(Font(R.font.lora_regular,FontWeight.Normal),Font(R.font.lora_bold,FontWeight.Bold))
     val body=FontFamily(Font(R.font.manrope_regular,FontWeight.Normal),Font(R.font.manrope_semibold,FontWeight.SemiBold),Font(R.font.manrope_bold,FontWeight.Bold))
     val scheme = if (isSystemInDarkTheme()) darkColorScheme(
-        primary=Color(0xFFB3D3BC), onPrimary=Color(0xFF173C2C),
-        primaryContainer=Color(0xFF254B38), onPrimaryContainer=Color(0xFFE4F1E5),
-        secondary=Color(0xFFE2BA8E), secondaryContainer=Color(0xFF354B3B),onSecondaryContainer=Color(0xFFE4F1E5), background=Color(0xFF171C18), surface=Color(0xFF171C18),
-        surfaceContainer=Color(0xFF242C25), surfaceContainerLow=Color(0xFF202720), surfaceContainerHigh=Color(0xFF303B32), surfaceVariant=Color(0xFF303B32),
-        onSurface=Color(0xFFF0EEE5), onSurfaceVariant=Color(0xFFBFC8BC),outline=Color(0xFF7F9C87))
-    else lightColorScheme(primary=Color(0xFF254D38), onPrimary=Color.White,
-        primaryContainer=Color(0xFFE4EDDF), onPrimaryContainer=Color(0xFF203C2B),
-        secondary=Color(0xFFB74221),secondaryContainer=Color(0xFFE4EDDF),onSecondaryContainer=Color(0xFF203C2B), background=Color(0xFFFAF7EF), surface=Color(0xFFFFFFFF),
+        primary=Color(0xFFAFC6EA), onPrimary=Color(0xFF15305A),
+        primaryContainer=Color(0xFF2F4A73), onPrimaryContainer=Color(0xFFDCE6F6),
+        secondary=Color(0xFFF0B49A), secondaryContainer=Color(0xFF2F4A73),onSecondaryContainer=Color(0xFFDCE6F6), background=Color(0xFF15181D), surface=Color(0xFF1B1F25),
+        surfaceContainer=Color(0xFF22272E), surfaceContainerLow=Color(0xFF1C2026), surfaceContainerHigh=Color(0xFF2C323B), surfaceVariant=Color(0xFF2C323B),
+        onSurface=Color(0xFFECEEF2), onSurfaceVariant=Color(0xFFBCC3CE),outline=Color(0xFF5E6878),
+        onBackground=Color(0xFFECEEF2), error=Color(0xFFF2A1A1))
+    else lightColorScheme(primary=SpColors.Blue, onPrimary=Color.White,
+        primaryContainer=Color(0xFFE2E9F4), onPrimaryContainer=Color(0xFF1C3257),
+        secondary=Color(0xFFB74221),secondaryContainer=Color(0xFFE2E9F4),onSecondaryContainer=Color(0xFF1C3257), background=Color(0xFFFAF7EF), surface=Color(0xFFFFFFFF),
         surfaceContainer=Color(0xFFF0EDE3), surfaceContainerLow=Color(0xFFF5F1E7), surfaceContainerHigh=Color(0xFFECEEE3), surfaceVariant=Color(0xFFECEEE3),
-        onSurface=Color(0xFF202C23), onSurfaceVariant=Color(0xFF626B5F), outline=Color(0xFFC4CABB))
+        onSurface=Color(0xFF1F2430), onSurfaceVariant=Color(0xFF5B6270), outline=Color(0xFFC6CBD4))
     MaterialTheme(colorScheme=scheme, typography=Typography(
         headlineLarge=TextStyle(fontFamily=body,fontWeight=FontWeight.Bold,fontSize=30.sp,lineHeight=36.sp),
         headlineMedium=TextStyle(fontFamily=body,fontWeight=FontWeight.Bold,fontSize=26.sp,lineHeight=32.sp),

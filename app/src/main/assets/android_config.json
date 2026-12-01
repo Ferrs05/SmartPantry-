@@ -1,6 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "model_file": "best.tflite",
+  "model_version": "v2",
+  "model_status": "PENANDA: model terpasang masih YOLO11n v2 (bobot sama dengan v2 sebelumnya, SHA256 ONNX 68ff0e93...). Diekspor ulang ke LiteRT NHWC float32 dengan keluaran kotak ternormalisasi 0..1 sesuai Tabel 4.3. Ganti best.tflite dan berkas ini bersama-sama saat model versi baru siap.",
   "runtime": "LiteRT (TensorFlow Lite)",
   "architecture": "YOLO11n",
   "quantization": "float32",
@@ -31,16 +33,16 @@
     "resize": "letterbox",
     "pad_value": 114,
     "normalization": "float32 0..1",
-    "layout": "NCHW",
+    "layout": "NHWC",
     "tensors": [
       {
         "index": 0,
-        "name": "serving_default_args_0",
+        "name": "images",
         "shape": [
           1,
-          3,
           512,
-          512
+          512,
+          3
         ],
         "dtype": "float32",
         "quantization": [
@@ -52,8 +54,8 @@
   },
   "outputs": [
     {
-      "index": 573,
-      "name": "serving_default_output_0_output",
+      "index": 564,
+      "name": "Identity",
       "shape": [
         1,
         22,
@@ -72,6 +74,6 @@
     "iou_threshold": 0.7,
     "max_detections": 300,
     "box_format": "xywh",
-    "coordinate_units": "input_pixels"
+    "coordinate_units": "normalized"
   }
 }

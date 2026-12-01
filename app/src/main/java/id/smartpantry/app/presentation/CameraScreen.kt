@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                 val preview=Preview.Builder().build().also { it.surfaceProvider=previewView.surfaceProvider }
                 provider.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,preview,capture)
                 ready=true
-            } catch(e: Exception) { latestError("Kamera tidak bisa dibuka. Pilih foto dari galeri. ${e.message ?: ""}") }
+            } catch(e: Exception) { latestError(Messages.CAMERA_FAILED) }
         },ContextCompat.getMainExecutor(context))
         onDispose { active.set(false); disposed=true; cameraProvider?.unbind(capture); cameraProvider?.unbindAll(); executor.shutdown() }
     }
@@ -62,11 +62,11 @@ import java.util.concurrent.atomic.AtomicBoolean
                             if(active.get()) latestPhoto(photo) else photo.recycle()
                         }
                     } catch(e: Exception) {
-                        ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError("Foto tidak dapat diproses: ${e.message}") } }
+                        ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError(Messages.PHOTO_FAILED) } }
                     } finally { image.close() }
                 }
                 override fun onError(exception: ImageCaptureException) {
-                    ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError("Pengambilan foto gagal: ${exception.message}") } }
+                    ContextCompat.getMainExecutor(context).execute { if(active.get()) { capturing=false;latestError("Pengambilan foto gagal. Coba lagi.") } }
                 }
             })
         },enabled=ready && !capturing,modifier=Modifier.align(Alignment.BottomCenter).padding(24.dp).heightIn(min=56.dp)) {

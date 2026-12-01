@@ -34,28 +34,28 @@ Kamera bekerja per foto. Foto kamera berada di memori; aplikasi membaca foto gal
 
 | Komponen | Isi |
 |---|---|
-| Detektor | YOLO11n v2, FLOAT32, LiteRT, CPU 2 thread |
-| Input | RGB, letterbox 512 × 512, NCHW `[1,3,512,512]`, normalisasi `/255` |
-| Output | `[1,22,5376]`: kotak xywh dan skor 18 kelas |
+| Detektor | YOLO11n v2, FLOAT32, LiteRT, CPU 4 thread |
+| Input | RGB, letterbox 512 × 512 (padding 114), NHWC `[1,512,512,3]`, normalisasi `/255` |
+| Output | `[1,22,5376]`: kotak xywh ternormalisasi 0..1 (dikali 512 di M4) dan skor 18 kelas |
 | Pascaproses | Confidence 0,25; NMS per kelas IoU 0,7; maksimal 300 deteksi |
-| Resep | 713 resep: ayam, ikan, tahu, telur, tempe |
-| Foto | 65 foto asli, dipetakan ke 251 resep; tersedia offline |
+| Resep | 7.415 resep: ayam, ikan, tahu, telur, tempe (dibersihkan sesuai subbab 4.2 laporan) |
+| Foto | 83 foto asli, dipetakan ke 2.051 resep; resep lain memakai ikon bahan utama; tersedia offline |
 
 Kelas bahan: ayam, bawang merah, bawang putih, cabai, tomat, telur, tahu, tempe, ikan, jagung, wortel, bayam, daun bawang, kacang panjang, kangkung, kol, terong, dan kentang.
 
-Model ada di `app/src/main/assets/best.tflite`; konfigurasi tensor dan kelas ada di `android_config.json`. SHA256 model v2: `89f56ff5ed3ca6c80501612d0ef968dec2d53b62c2b3b23393be8bf130aa48c1`.
+Model ada di `app/src/main/assets/best.tflite`; konfigurasi tensor dan kelas ada di `android_config.json`. SHA256 model v2 (ekspor NHWC 1 Desember 2026): `687a6bc4274fdf0c55d3af531db1ff94f99518b1a60f1b6c33a838345233970e`. Lihat `model_version` dan `model_status` di konfigurasi.
 
 Kami mengambil resep dari [canggih / Indonesian Food Recipes](https://www.kaggle.com/datasets/canggih/indonesian-food-recipes). Lima kategori sumber memiliki 9.793 baris. Kami membuang 490 duplikat dan 31 resep tanpa bahan yang didukung. Teks bahan dan langkah asli tetap tersedia. `recipe_provenance.json` mencatat sumber, hitungan, dan hash CSV.
 
-Foto berasal dari Wikimedia Commons. Foto merupakan contoh hidangan yang sesuai, bukan foto asli masing-masing penulis resep. Beberapa variasi resep memakai foto hidangan yang sama. **462 resep hasil filter masih tanpa foto.** Pemetaan tidak memakai foto kategori sebagai pengganti. Sumber, fotografer, lisensi, dan perubahan ada di [PHOTO_SOURCES.md](PHOTO_SOURCES.md).
+Foto berasal dari Wikimedia Commons. Foto merupakan contoh hidangan yang sesuai, bukan foto asli masing-masing penulis resep. Beberapa variasi resep memakai foto hidangan yang sama. **5.364 resep belum punya foto dan ditampilkan dengan ikon bahan utama.** Pemetaan tidak memakai foto kategori sebagai pengganti. Sumber, fotografer, lisensi, dan perubahan ada di [PHOTO_SOURCES.md](PHOTO_SOURCES.md).
 
 Foto memakai WebP, ukuran maksimal 960 piksel, decoding di thread IO, dan cache bitmap 8 MB. Batas cache tersebut bukan batas seluruh RAM aplikasi.
 
 ## Rekomendasi resep
 
-Resep tampil jika minimal 80% jenis bahan resep yang terpetakan ke 18 kelas tersedia. Semua kelas ikut dihitung, termasuk bawang, cabai dan daun bawang. Tidak ada pembagian utama/sekunder. Denominator adalah jumlah jenis bahan terpetakan pada resep, bukan jumlah jenis bahan pada foto. Misalnya, 4/5 lolos dan 3/5 tidak lolos. Filter kelengkapan mensyaratkan 100% bahan terpetakan.
+Rekomendasi mengikuti pseudocode M6 Laporan Tahap 1. Kandidat adalah semua resep yang memuat minimal satu bahan pilihan. Skor dihitung sebagai jumlah bahan cocok dibagi jumlah bahan resep yang termasuk 18 kelas. Urutannya: skor menurun, lalu jumlah cocok menurun, lalu love menurun. **Tidak ada ambang minimum.** Kartu resep menulis "x dari y bahan tersedia". Filter opsional **Semua bahan terpetakan tersedia** hanya menampilkan resep dengan skor 100%.
 
-Penyaringan scan18 mempertahankan 713 dari 9.272 resep. Bumbu dasar seperti garam, minyak, air, santan, dan rempah diperbolehkan melalui daftar kata eksplisit di tools/filter_scan18_recipes.py. Istilah lain yang belum dikenali dikeluarkan untuk tinjauan; ini dapat membuang resep valid karena singkatan atau catatan masak. Audit tersedia di test-evidence/recipe-scan18-audit.csv. Perhitungan 80% tetap hanya memakai jenis bahan yang dipetakan ke 18 kelas. Database lokal memakai nama resep-scan18-v1.db agar instalasi lama membaca aset baru.
+Database dibangun oleh `tools/build_report_recipes.py` sesuai subbab 4.2 laporan. Dari 9.272 resep hasil pemetaan, 1.857 judul ganda dibuang, dan untuk setiap judul disimpan versi dengan love tertinggi. Hasilnya 7.415 resep. Audit ada di `test-evidence/recipe-report-audit.csv`. Filter 713 resep versi sebelumnya (`tools/filter_scan18_recipes.py`) tidak dipakai lagi karena tidak ada di laporan. Database lokal memakai nama `resep-laporan-v1.db` agar instalasi lama membaca aset baru. Kandidat dimuat lewat query ringkas tanpa teks bahan dan langkah; pada emulator, 7.249 kandidat dihitung dalam 362 ms.
 
 ## Struktur
 

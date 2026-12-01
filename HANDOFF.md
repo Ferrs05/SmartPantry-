@@ -1,5 +1,9 @@
 # Handoff SmartPantry
 
+Untuk rancangan awal dan alasan perubahan, baca [Rancangan dan status implementasi SmartPantry](RANCANGAN_SMARTPANTRY.md).
+
+> **Catatan 1 Desember 2026:** bagian "Yang sedang dikerjakan" di bawah menggambarkan versi 713 resep dengan ambang 80%. Versi itu sudah diganti; lihat bagian "Penyelarasan dengan Laporan Tahap 1" di akhir dokumen.
+
 ## Yang sedang dikerjakan
 
 SmartPantry adalah aplikasi Android untuk mendeteksi bahan dari foto dan mencari resep secara offline. Fokus perubahan terbaru adalah memperketat rekomendasi dan menyaring koleksi resep agar sesuai dengan 18 kelas model YOLO11n v2.
@@ -33,3 +37,18 @@ Resep berasal dari [Indonesian Food Recipes di Kaggle](https://www.kaggle.com/da
 4. Sebelum menjalankan ulang skrip filter, siapkan masukan berupa database penuh beserta indeks foto dan catatan asal data. Versi database sebelum penyaringan tersedia pada commit `db6adb4`. Skrip memakai salinan di `photo-revision-backup/recipe-before-scan18/` sebagai masukan setelah salinan itu ada. Jangan jadikan database 713 resep sebagai data awal bila ingin mengaudit ulang 9.272 resep.
 
 Build debug untuk versi tersaring sudah berhasil. Pemasangan terakhir ke emulator belum berhasil karena perangkat tidak terhubung. Pengujian otomatis versi ini belum dijalankan.
+
+## Penyelarasan dengan Laporan Tahap 1 (1 Desember 2026)
+
+Implementasi disesuaikan dengan rancangan Laporan Tahap 1 revisi 3. Laporan itu sendiri tidak diubah.
+
+- **Pesan gagal (Tabel 2.3, KF-08).** "Bahan tidak dikenali" kini disertai tombol **Foto ulang** dan **Tambah manual**. Izin kamera yang ditolak memunculkan dialog dengan tombol **Pilih dari Galeri** dan **Buka pengaturan**. Format selain JPEG/PNG memunculkan "Format foto belum didukung, gunakan JPEG atau PNG". Model yang gagal dimuat memunculkan saran pasang ulang aplikasi. Resep yang tidak cocok memunculkan tombol **Tambah bahan**. Pesan tidak lagi menyertakan teks error sistem berbahasa Inggris. Teks pesan ada di `Messages` (PantryViewModel.kt).
+- **KF-05/KF-06.** Kartu resep menulis "x dari y bahan tersedia". Urutan mengikuti M6 (skor, cocok, love) tanpa prioritas resep berfoto. Di detail resep, bahan tersedia ditandai ✓ hijau, bahan yang belum dimiliki ✕ merah, dan bumbu di luar 18 kelas ○ "cek sendiri". Status baris bahan dihitung dari kamus sinonim (`Ingredients.idsInLine`).
+- **Media.** Ada 18 ikon garis `ic_bahan_<nama>.xml` (24×24 dp), dipakai pada chip bahan, lembar **Tambah** berisi 18 ikon, dan resep tanpa foto. Warna aksi utama dan kotak deteksi memakai biru #4A6FA5.
+- **Foto resep.** Ada 18 foto Commons baru, total 83 foto. Resep tanpa foto menampilkan ikon bahan utama.
+- **Model (M3/M4).** Model diekspor ulang ke NHWC [1,512,512,3] dengan keluaran kotak ternormalisasi 0..1. Decoder kini mengalikan ×512 sesuai M4; sebelumnya kotak deteksi salah posisi. Interpreter memakai 4 thread CPU dan model dimuat saat aplikasi dibuka. Model masih **v2**, ditandai di `android_config.json` (`model_version`, `model_status`). Perbandingan int8 ada di `Hasil Proyek/model_v2_nhwc_int8_2026-12-01/`; int8 tidak dipakai karena turun sekitar 25%.
+- **B-1/B-3 (diputuskan 1 Desember 2026).** Ambang 80% dihapus, sehingga rekomendasi kembali ke M6 laporan (minimal satu bahan cocok, diurutkan dari skor tertinggi). Database dibangun ulang sesuai subbab 4.2: 7.415 resep setelah 1.857 judul ganda dibuang. Resep berfoto sekarang 2.051. Aturan foto diberi penjaga judul (nasi, mie, bubur, teriyaki, dan sejenisnya) agar foto tidak salah pasang.
+- **Tata letak hasil deteksi.** Tinggi foto dibatasi 340 dp agar pesan "Bahan tidak dikenali" dan tombolnya langsung terlihat. Tombol **Tambah** yang dobel disembunyikan dalam kondisi itu.
+- **Tema gelap.** Latar dan outline netral; warna status hijau, merah, dan abu menyesuaikan tema.
+
+Bukti: 21 unit test domain lulus, 11 tes instrumentasi lulus di emulator API 37, dan lint 0 error (13 warning lama). Pengecekan manual di emulator: Foto ulang (kamera dan galeri), Tambah manual, Buka pengaturan, daftar 6.175 resep, dan tema gelap.

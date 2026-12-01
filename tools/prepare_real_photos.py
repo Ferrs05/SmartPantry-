@@ -48,6 +48,17 @@ SELECT={
  'semur_tahu':'Semur tahu 4.jpg',
  'semur_tempe':'Semur tèmpè 2.jpg',
  'semur_ayam':'Ayam Semur dan Tempe.jpg',
+    # Putaran 2 (Desember 2026): keluarga resep yang belum punya foto.
+ 'oseng_tempe':'Sautéed Tempeh cropped.jpg','orak_arik_telur':'Scrambled eggs with basil.jpg',
+ 'tongkol_balado':'Tongkol Balado 101508.jpg','ikan_kembung':'Ikan kembung goreng sambal.jpg',
+ 'pindang_patin':'Pindang Patin Palembang 2.jpg','tahu_bulat':'TAHU BULAT.jpg',
+ 'tumis_kangkung':'Tumis kangkung Makassar.JPG',
+ 'sup_ikan':'Sup Ikan Siakap.jpg','gulai_ikan':'Gulai Ikan Patin 101601.jpg',
+ 'bandeng_presto':'Bandeng Presto Juwana.JPG','ayam_suwir':'Ayam Suwir Rica-Rica 1.jpg',
+ 'kari_ayam':'Chicken Curry 9.jpg','rendang_ayam':'Rendang ayam.jpg',
+ 'ayam_penyet':'Ayam penyet SG.jpg','pepes_ayam':'Pepes ayam.jpg',
+ 'ayam_betutu':'Ayam betutu khas Gilimanuk.jpg','gulai_ayam':'Gulai ayam.JPG',
+ 'ikan_nila_goreng':'Ikan Nila Goreng 102529.jpg',
 }
 def request(url):
     return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'SmartPantryPhotoResearch/1.0 (CC attribution)'}),timeout=45)
