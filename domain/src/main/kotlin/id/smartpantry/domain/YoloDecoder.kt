@@ -16,7 +16,7 @@ data class Letterbox(val originalWidth: Int, val originalHeight: Int, val size: 
 }
 /**
  * Pascaproses M4 (Tabel 4.2). Baris 0..3 keluaran model berisi cx, cy, w, h ternormalisasi 0..1 (Tabel 4.3),
- * jadi dikali [coordinateScale] (512) sebelum padding letterbox dikurangi dan skala dikembalikan.
+ * jadi dikali [coordinateScale] (sisi input model, mis. 640) sebelum padding letterbox dikurangi dan skala dikembalikan.
  * Tidak ada kanal objectness tambahan.
  */
 class YoloDecoder(private val confidence: Float = .25f, private val nmsIou: Float = .7f,

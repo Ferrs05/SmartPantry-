@@ -1,6 +1,6 @@
 # SmartPantry
 
-SmartPantry adalah aplikasi Android untuk mengenali bahan masakan dari foto dan mencari resep dari bahan yang tersedia. Model YOLO11n v2, database resep lokal, dan foto hidangan asli. Deteksi serta pencarian resep berjalan di perangkat tanpa internet.
+SmartPantry adalah aplikasi Android untuk mengenali bahan masakan dari foto dan mencari resep dari bahan yang tersedia. Model YOLO11l v5, database resep lokal, dan foto hidangan asli. Deteksi serta pencarian resep berjalan di perangkat tanpa internet.
 
 ![Beranda, daftar resep, dan detail](test-evidence/compact-preview.jpg)
 
@@ -34,16 +34,16 @@ Kamera bekerja per foto. Foto kamera berada di memori; aplikasi membaca foto gal
 
 | Komponen | Isi |
 |---|---|
-| Detektor | YOLO11n v2, FLOAT32, LiteRT, CPU 4 thread |
-| Input | RGB, letterbox 512 × 512 (padding 114), NHWC `[1,512,512,3]`, normalisasi `/255` |
-| Output | `[1,22,5376]`: kotak xywh ternormalisasi 0..1 (dikali 512 di M4) dan skor 18 kelas |
+| Detektor | YOLO11l v5, FLOAT32, LiteRT, CPU 4 thread |
+| Input | RGB, letterbox 640 × 640 (padding 114), NCHW `[1,3,640,640]`, normalisasi `/255` |
+| Output | `[1,22,8400]`: kotak xywh ternormalisasi 0..1 (dikali 640 di M4) dan skor 18 kelas |
 | Pascaproses | Confidence 0,25; NMS per kelas IoU 0,7; maksimal 300 deteksi |
 | Resep | 7.415 resep: ayam, ikan, tahu, telur, tempe (dibersihkan sesuai subbab 4.2 laporan) |
 | Foto | 83 foto asli, dipetakan ke 2.051 resep; resep lain memakai ikon bahan utama; tersedia offline |
 
 Kelas bahan: ayam, bawang merah, bawang putih, cabai, tomat, telur, tahu, tempe, ikan, jagung, wortel, bayam, daun bawang, kacang panjang, kangkung, kol, terong, dan kentang.
 
-Model ada di `app/src/main/assets/best.tflite`; konfigurasi tensor dan kelas ada di `android_config.json`. SHA256 model v2 (ekspor NHWC 1 Desember 2026): `687a6bc4274fdf0c55d3af531db1ff94f99518b1a60f1b6c33a838345233970e`. Lihat `model_version` dan `model_status` di konfigurasi.
+Model ada di `app/src/main/assets/best.tflite`; konfigurasi tensor dan kelas ada di `android_config.json`. SHA256 model v5 (YOLO11l, ekspor 5 Desember 2026): `a2339519608346b6e279b60ccf29c018e18a3f4fd90d9daabb76cc3d34895f23`. Ukuran input dan jumlah anchor dibaca dari konfigurasi. Lihat `model_version` dan `model_status` di konfigurasi.
 
 Kami mengambil resep dari [canggih / Indonesian Food Recipes](https://www.kaggle.com/datasets/canggih/indonesian-food-recipes). Lima kategori sumber memiliki 9.793 baris. Kami membuang 490 duplikat dan 31 resep tanpa bahan yang didukung. Teks bahan dan langkah asli tetap tersedia. `recipe_provenance.json` mencatat sumber, hitungan, dan hash CSV.
 

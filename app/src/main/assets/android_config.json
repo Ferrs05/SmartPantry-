@@ -1,10 +1,10 @@
 {
   "schema_version": 3,
   "model_file": "best.tflite",
-  "model_version": "v2",
-  "model_status": "PENANDA: model terpasang masih YOLO11n v2 (bobot sama dengan v2 sebelumnya, SHA256 ONNX 68ff0e93...). Diekspor ulang ke LiteRT NHWC float32 dengan keluaran kotak ternormalisasi 0..1 sesuai Tabel 4.3. Ganti best.tflite dan berkas ini bersama-sama saat model versi baru siap.",
+  "model_version": "v5",
+  "model_status": "Model terpasang YOLO11l v5 (input 640, NCHW float32, keluaran kotak ternormalisasi 0..1). Sumber: folder Drive model v5, best.tflite 5 Desember 2026, SHA256 a2339519608346b6e279b60ccf29c018e18a3f4fd90d9daabb76cc3d34895f23. Ganti best.tflite dan berkas ini bersama-sama saat model versi baru siap.",
   "runtime": "LiteRT (TensorFlow Lite)",
-  "architecture": "YOLO11n",
+  "architecture": "YOLO11l",
   "quantization": "float32",
   "class_names": [
     "Ayam",
@@ -27,22 +27,22 @@
     "Kentang"
   ],
   "input": {
-    "width": 512,
-    "height": 512,
+    "width": 640,
+    "height": 640,
     "color_order": "RGB",
     "resize": "letterbox",
     "pad_value": 114,
     "normalization": "float32 0..1",
-    "layout": "NHWC",
+    "layout": "NCHW",
     "tensors": [
       {
         "index": 0,
-        "name": "images",
+        "name": "serving_default_args_0",
         "shape": [
           1,
-          512,
-          512,
-          3
+          3,
+          640,
+          640
         ],
         "dtype": "float32",
         "quantization": [
@@ -54,12 +54,12 @@
   },
   "outputs": [
     {
-      "index": 564,
-      "name": "Identity",
+      "index": 1052,
+      "name": "serving_default_output_0_output",
       "shape": [
         1,
         22,
-        5376
+        8400
       ],
       "dtype": "float32",
       "quantization": [

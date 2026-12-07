@@ -25,14 +25,16 @@ class LiteRtIngredientDetector(private val context: Context) : IngredientDetecto
     private var closed = false
     private val config by lazy { JSONObject(context.assets.open("android_config.json").bufferedReader().use { it.readText() }) }
     private val post by lazy { config.getJSONObject("postprocessing") }
+    // Ukuran input, tata letak, dan jumlah anchor dibaca dari android_config.json, jadi ganti
+    // best.tflite dan android_config.json bersama-sama saat memasang model versi baru.
+    private val inputConfig by lazy { config.getJSONObject("input") }
+    private val inputSize by lazy { inputConfig.getInt("width").also { require(it==inputConfig.getInt("height")) { "Input model harus persegi" } } }
+    private val layout by lazy { inputConfig.getString("layout") }
+    private val inputShape by lazy { if(layout=="NHWC") intArrayOf(1,inputSize,inputSize,3) else intArrayOf(1,3,inputSize,inputSize) }
+    private val anchors by lazy { config.getJSONArray("outputs").getJSONObject(0).getJSONArray("shape").getInt(2) }
     private val decoder by lazy { YoloDecoder(post.getDouble("confidence_threshold").toFloat(),
         post.getDouble("iou_threshold").toFloat(),post.getInt("max_detections"),
-        if(post.getString("coordinate_units")=="normalized") 512f else 1f) }
-
-    // Model terpasang masih YOLO11n v2 (lihat "model_version" di android_config.json).
-    // Ganti best.tflite dan android_config.json bersama-sama saat model versi baru siap.
-    private val layout by lazy { config.getJSONObject("input").getString("layout") }
-    private val inputShape by lazy { if(layout=="NHWC") intArrayOf(1,512,512,3) else intArrayOf(1,3,512,512) }
+        if(post.getString("coordinate_units")=="normalized") inputSize.toFloat() else 1f) }
 
     private fun runtime(): Interpreter {
         check(!closed) { "Detector sudah ditutup" }
@@ -45,7 +47,7 @@ class LiteRtIngredientDetector(private val context: Context) : IngredientDetecto
                     Interpreter(mapped, Interpreter.Options().setNumThreads(4)).also { candidate -> try { candidate.let {
                         require(it.getInputTensor(0).shape().contentEquals(inputShape)) { "Input model harus $layout ${inputShape.contentToString()}" }
                         require(it.getInputTensor(0).dataType()==DataType.FLOAT32)
-                        require(it.getOutputTensor(0).shape().contentEquals(intArrayOf(1,22,5376)))
+                        require(it.getOutputTensor(0).shape().contentEquals(intArrayOf(1,4+Ingredients.names.size,anchors)))
                         require(it.getOutputTensor(0).dataType()==DataType.FLOAT32)
                         val names=config.getJSONArray("class_names")
                         require(List(names.length()) { n -> names.getString(n) } == Ingredients.names)
@@ -61,32 +63,32 @@ class LiteRtIngredientDetector(private val context: Context) : IngredientDetecto
         mutex.withLock {
             synchronized(this@LiteRtIngredientDetector) {
             val runtime=runtime()
-            val transform=Letterbox(image.width,image.height)
+            val transform=Letterbox(image.width,image.height,inputSize)
             val source=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
-            val target=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
-            val pixels=IntArray(512*512)
+            val target=Bitmap.createBitmap(inputSize,inputSize,Bitmap.Config.ARGB_8888)
+            val pixels=IntArray(inputSize*inputSize)
             try {
                 val canvas=Canvas(target)
                 canvas.drawColor(Color.rgb(114,114,114))
                 canvas.drawBitmap(source,null,Rect(transform.padLeft,transform.padTop,
                     transform.padLeft+transform.resizedWidth,transform.padTop+transform.resizedHeight),
                     Paint(Paint.FILTER_BITMAP_FLAG))
-                target.getPixels(pixels,0,512,0,0,512,512)
+                target.getPixels(pixels,0,inputSize,0,0,inputSize,inputSize)
             } finally { source.recycle(); target.recycle() }
             val input=ByteBuffer.allocateDirect(pixels.size*3*4).order(ByteOrder.nativeOrder())
             if(layout=="NHWC") for (pixel in pixels) { input.putFloat(((pixel shr 16) and 255)/255f)
                 input.putFloat(((pixel shr 8) and 255)/255f); input.putFloat((pixel and 255)/255f) }
             else for (shift in intArrayOf(16,8,0)) for (pixel in pixels) input.putFloat(((pixel shr shift) and 255)/255f)
             input.rewind()
-            val output=ByteBuffer.allocateDirect(22*5376*4).order(ByteOrder.nativeOrder())
+            val output=ByteBuffer.allocateDirect((4+Ingredients.names.size)*anchors*4).order(ByteOrder.nativeOrder())
             val start=System.nanoTime()
             runtime.run(input,output)
             val inferenceMs=(System.nanoTime()-start)/1_000_000
             output.rewind()
-            val values=FloatArray(22*5376)
+            val values=FloatArray((4+Ingredients.names.size)*anchors)
             output.asFloatBuffer().get(values)
             require(values.all { it.isFinite() }) { "Output model tidak valid" }
-            DetectionResult(decoder.decode(values,5376,transform),inferenceMs)
+            DetectionResult(decoder.decode(values,anchors,transform),inferenceMs)
             }
         }
     }
