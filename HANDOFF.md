@@ -62,3 +62,19 @@ Bukti: 21 unit test domain lulus, 11 tes instrumentasi lulus di emulator API 37,
 - **Layar pembuka:** logo SmartPantry 160 dp di tengah, selaras dengan splash sistem Android 12+ yang juga mengikuti tema aplikasi (`UiModeManager.setApplicationNightMode`).
 - **Bahasa:** semua teks UI ada di `Strings.kt`. Isi resep tetap berbahasa Indonesia.
 - Bukti: 21 unit test, 13 tes instrumentasi (termasuk "scan ayam lalu telur hanya menyisakan telur" dan "menjelajah tidak mengubah bahan pilihan"), lint 0 error. APK release 0.5.0 berukuran 59,1 MB.
+
+## Deteksi banyak bahan: pindai detail dan gabung foto (8 Desember 2026)
+
+Foto yang berisi banyak bahan kecil (misalnya foto flat-lay) hanya menghasilkan satu atau dua chip. Penyebab utamanya ada di data latih: hampir setiap foto berisi satu bahan dari dekat. Prapemrosesan aplikasi sudah sama dengan Ultralytics. Perubahan di aplikasi ini hanya mengurangi gejalanya. Perbaikan sebenarnya adalah melatih ulang model dengan foto berisi banyak bahan.
+
+- **Pindai lebih detail** (layar hasil). Foto dipindai utuh, lalu dipotong 2×2 bagian yang bertumpuk 20% (foto lebar 3×2, foto tinggi 2×3). Kotak dari semua pindaian digabung di `mergePasses`. Kotak sekelas dianggap sama bila IoU > 0,7, atau bila kotak dari pindaian lain sebagian besar berada di dalamnya (IoS > 0,6). Proses ini butuh 5–7 kali inferensi, jadi hanya jalan saat tombol ditekan. Kode ada di [Tiling.kt](domain/src/main/kotlin/id/smartpantry/domain/Tiling.kt) dan `LiteRtIngredientDetector.scan`. Bahan baru ditambahkan ke pilihan, dan bahan yang sudah dipilih tetap ada.
+- **Tambah dari foto lain** (layar hasil, pilihan Kamera atau Galeri). Bahan dari foto berikutnya digabung dengan pilihan yang ada (`processPhoto(append=true)`), sehingga dapur bisa difoto per bagian. Foto biasa dan **Foto ulang** tetap mengganti daftar bahan.
+- **Data sintetis untuk latih ulang.** [synthesize_multi_ingredient.py](tools/training/synthesize_multi_ingredient.py) menempelkan 4–12 potongan bahan dari dataset ke foto latar meja atau dapur kosong, lalu membuat label YOLO. Hasilnya hanya untuk split train. Ukur model dengan foto nyata berisi banyak bahan.
+- **Hasil uji pada foto nyata (emulator, model v5).** Foto yang dipakai adalah satu foto flat-lay 728 × 370 berisi sekitar 30 barang.
+  - Pindai biasa: sekitar 1,3 detik. Telur dan tomat terdeteksi benar, dan jahe salah terbaca bawang putih.
+  - Pindai detail: sekitar 9 detik (7 kali inferensi). Menambah 5 jenis bahan, tetapi semuanya salah: cabai hijau terbaca daun bawang, jahe terbaca wortel, jamur terbaca kentang atau telur, selada terbaca kol, dan botol minyak terbaca cabai.
+  - Ayam dadu, bawang putih, cabai merah, dan jagung pipil tidak terdeteksi oleh keduanya.
+
+  Pada foto ini, pindai detail tidak menemukan bahan benar yang baru. Fiturnya bekerja sesuai rancangan, tetapi model v5 memang belum mengenal tampilan bahan seperti itu. Teks petunjuk di layar karena itu meminta pengguna memeriksa ulang hasilnya. Pindai detail belum diuji pada foto yang bahannya mirip data latih tetapi berukuran kecil.
+- **Pengaturan.** Nama model dibaca dari `android_config.json` (`architecture` + `model_version`), jadi sekarang tampil "YOLO11l v5" dan tidak tertinggal lagi saat model diganti. Nilai bawaan `Letterbox` dan `YoloDecoder` disesuaikan menjadi 640.
+- Bukti: 30 unit test domain lulus (9 baru). 17 tes instrumentasi lulus di emulator API 37, termasuk tes baru untuk pindai detail dengan model asli, gabung foto lewat kamera emulator, dan penggabungan bahan di ViewModel. Lint 0 error, tanpa warning baru. Script sintetis diuji pada dataset tiruan: 37 label valid dan kotaknya pas. Catatan: tes UI gagal dengan pesan "No compose hierarchies found" jika layar emulator masih terkunci, jadi jalankan dulu `adb shell wm dismiss-keyguard`.

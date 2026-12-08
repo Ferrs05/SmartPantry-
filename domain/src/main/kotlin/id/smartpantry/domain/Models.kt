@@ -48,6 +48,11 @@ data class RgbImage(val width: Int, val height: Int, val pixels: IntArray) {
 data class DetectionResult(val detections: List<Detection>, val inferenceMs: Long)
 interface IngredientDetector : AutoCloseable {
     suspend fun detect(image: RgbImage): DetectionResult
+    /**
+     * Pindai detail: foto utuh ditambah potongan-potongan foto dari [TileGrid], digabung dengan [mergePasses].
+     * Lebih lambat (5–7 kali inferensi), tetapi bahan kecil di foto yang ramai lebih mudah ditemukan.
+     */
+    suspend fun detectDetailed(image: RgbImage): DetectionResult = detect(image)
     /** Loads the model ahead of time; throws [ModelLoadException] when the bundled file is unusable. */
     suspend fun warmUp() {}
 }

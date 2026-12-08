@@ -41,7 +41,7 @@ class RuntimeTest {
             assertTrue("M6 terlalu lambat: $ms ms",ms<2000)
         } finally { db.close() }
     }
-    @Test fun bundledV2RunsOnCpuAndReturnsValidBounds()= runBlocking {
+    @Test fun bundledModelRunsOnCpuAndReturnsValidBounds()= runBlocking {
         val detector=LiteRtIngredientDetector(context)
         try {
             val result=detector.detect(RgbImage(320,240,IntArray(320*240) { 0xff000000.toInt() }))
@@ -50,6 +50,22 @@ class RuntimeTest {
                 assertTrue(it.classId in 0..17)
                 assertTrue(it.confidence in .25f..1f)
                 assertTrue(it.box.left>=0 && it.box.right<=320 && it.box.top>=0 && it.box.bottom<=240)
+            }
+        } finally { detector.close() }
+    }
+    /** Pindai detail memakai model asli: kotak dari setiap potongan harus kembali ke koordinat foto utuh. */
+    @Test fun detailedScanKeepsBoxesInsidePhoto()= runBlocking {
+        val detector=LiteRtIngredientDetector(context)
+        try {
+            val (w,h)=728 to 370
+            val image=RgbImage(w,h,IntArray(w*h) { i -> 0xff000000.toInt() or ((i*2654435761L).toInt() and 0xffffff) })
+            val single=detector.detect(image)
+            val detailed=detector.detectDetailed(image)
+            android.util.Log.i("SmartPantryPerf","Pindai biasa ${single.inferenceMs} ms, pindai detail ${detailed.inferenceMs} ms")
+            detailed.detections.forEach {
+                assertTrue(it.classId in 0..17)
+                assertTrue(it.confidence in .25f..1f)
+                assertTrue(it.box.left>=0 && it.box.right<=w && it.box.top>=0 && it.box.bottom<=h)
             }
         } finally { detector.close() }
     }

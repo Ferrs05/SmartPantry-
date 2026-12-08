@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import id.smartpantry.domain.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -59,38 +60,63 @@ class LiteRtIngredientDetector(private val context: Context) : IngredientDetecto
     }
     /** Memuat model lebih awal agar kegagalan diketahui sebelum pengguna memotret. */
     override suspend fun warmUp() = withContext(Dispatchers.Default) { mutex.withLock { synchronized(this@LiteRtIngredientDetector) { runtime(); Unit } } }
-    override suspend fun detect(image: RgbImage): DetectionResult = withContext(Dispatchers.Default) {
+    override suspend fun detect(image: RgbImage): DetectionResult = scan(image,detailed=false)
+    override suspend fun detectDetailed(image: RgbImage): DetectionResult = scan(image,detailed=true)
+
+    /** Foto utuh selalu dipindai; pindai detail menambah potongan dari [TileGrid] lalu menggabungkannya. */
+    private suspend fun scan(image: RgbImage, detailed: Boolean): DetectionResult = withContext(Dispatchers.Default) {
         mutex.withLock {
             synchronized(this@LiteRtIngredientDetector) {
-            val runtime=runtime()
-            val transform=Letterbox(image.width,image.height,inputSize)
-            val source=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
-            val target=Bitmap.createBitmap(inputSize,inputSize,Bitmap.Config.ARGB_8888)
-            val pixels=IntArray(inputSize*inputSize)
-            try {
-                val canvas=Canvas(target)
-                canvas.drawColor(Color.rgb(114,114,114))
-                canvas.drawBitmap(source,null,Rect(transform.padLeft,transform.padTop,
-                    transform.padLeft+transform.resizedWidth,transform.padTop+transform.resizedHeight),
-                    Paint(Paint.FILTER_BITMAP_FLAG))
-                target.getPixels(pixels,0,inputSize,0,0,inputSize,inputSize)
-            } finally { source.recycle(); target.recycle() }
-            val input=ByteBuffer.allocateDirect(pixels.size*3*4).order(ByteOrder.nativeOrder())
-            if(layout=="NHWC") for (pixel in pixels) { input.putFloat(((pixel shr 16) and 255)/255f)
-                input.putFloat(((pixel shr 8) and 255)/255f); input.putFloat((pixel and 255)/255f) }
-            else for (shift in intArrayOf(16,8,0)) for (pixel in pixels) input.putFloat(((pixel shr shift) and 255)/255f)
-            input.rewind()
-            val output=ByteBuffer.allocateDirect((4+Ingredients.names.size)*anchors*4).order(ByteOrder.nativeOrder())
-            val start=System.nanoTime()
-            runtime.run(input,output)
-            val inferenceMs=(System.nanoTime()-start)/1_000_000
-            output.rewind()
-            val values=FloatArray((4+Ingredients.names.size)*anchors)
-            output.asFloatBuffer().get(values)
-            require(values.all { it.isFinite() }) { "Output model tidak valid" }
-            DetectionResult(decoder.decode(values,anchors,transform),inferenceMs)
+                val runtime=runtime()
+                val source=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
+                try {
+                    val regions=listOf(Tile(0,0,image.width,image.height)) +
+                        if(detailed) TileGrid.plan(image.width,image.height) else emptyList()
+                    var inferenceMs=0L
+                    val passes=regions.map { tile ->
+                        ensureActive()
+                        val (detections,ms)=pass(runtime,source,tile)
+                        inferenceMs+=ms
+                        detections
+                    }
+                    val detections=if(detailed) mergePasses(passes,post.getDouble("iou_threshold").toFloat(),
+                        maxDetections=post.getInt("max_detections")) else passes.single()
+                    DetectionResult(detections,inferenceMs)
+                } finally { source.recycle() }
             }
         }
+    }
+
+    /** Satu kali inferensi pada [tile] dari [source]; kotak dikembalikan dalam koordinat foto utuh. */
+    private fun pass(runtime: Interpreter, source: Bitmap, tile: Tile): Pair<List<Detection>,Long> {
+        val transform=Letterbox(tile.width,tile.height,inputSize)
+        val target=Bitmap.createBitmap(inputSize,inputSize,Bitmap.Config.ARGB_8888)
+        val pixels=IntArray(inputSize*inputSize)
+        try {
+            val canvas=Canvas(target)
+            canvas.drawColor(Color.rgb(114,114,114))
+            canvas.drawBitmap(source,Rect(tile.left,tile.top,tile.left+tile.width,tile.top+tile.height),
+                Rect(transform.padLeft,transform.padTop,transform.padLeft+transform.resizedWidth,transform.padTop+transform.resizedHeight),
+                Paint(Paint.FILTER_BITMAP_FLAG))
+            target.getPixels(pixels,0,inputSize,0,0,inputSize,inputSize)
+        } finally { target.recycle() }
+        val input=ByteBuffer.allocateDirect(pixels.size*3*4).order(ByteOrder.nativeOrder())
+        if(layout=="NHWC") for (pixel in pixels) { input.putFloat(((pixel shr 16) and 255)/255f)
+            input.putFloat(((pixel shr 8) and 255)/255f); input.putFloat((pixel and 255)/255f) }
+        else for (shift in intArrayOf(16,8,0)) for (pixel in pixels) input.putFloat(((pixel shr shift) and 255)/255f)
+        input.rewind()
+        val output=ByteBuffer.allocateDirect((4+Ingredients.names.size)*anchors*4).order(ByteOrder.nativeOrder())
+        val start=System.nanoTime()
+        runtime.run(input,output)
+        val inferenceMs=(System.nanoTime()-start)/1_000_000
+        output.rewind()
+        val values=FloatArray((4+Ingredients.names.size)*anchors)
+        output.asFloatBuffer().get(values)
+        require(values.all { it.isFinite() }) { "Output model tidak valid" }
+        val detections=decoder.decode(values,anchors,transform)
+        val dx=tile.left.toFloat(); val dy=tile.top.toFloat()
+        return (if(dx==0f && dy==0f) detections else detections.map { d ->
+            d.copy(box=Box(d.box.left+dx,d.box.top+dy,d.box.right+dx,d.box.bottom+dy)) }) to inferenceMs
     }
     override fun close() { synchronized(this) { closed=true; interpreter?.close(); interpreter=null } }
 }

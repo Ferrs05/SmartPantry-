@@ -146,4 +146,6 @@ Script pembentukan ulang data/foto di `tools` tidak diperlukan untuk menjalankan
 | System UI/Pixel Launcher tidak merespons | Tutup emulator, gunakan Cold Boot, dan coba image API 36. Jalankan satu emulator jika RAM terbatas. |
 | APK tidak bisa memperbarui instalasi lama | Periksa application ID dan tanda tangan. Jika berbeda, uninstall versi lama; data lokal aplikasi ikut hilang. |
 
-Panduan ini mengikuti versi `0.3.0-v2-ui`. Hasil validasi terakhir: [COMPACT_UI_VALIDATION.md](COMPACT_UI_VALIDATION.md).
+Panduan ini mengikuti versi `0.5.0` dengan model YOLO11l v5. Status validasi terbaru ada di [HANDOFF.md](HANDOFF.md). Validasi UI versi 0.3 tersimpan di [COMPACT_UI_VALIDATION.md](COMPACT_UI_VALIDATION.md).
+
+Saat menjalankan `connectedDebugAndroidTest` di emulator yang baru menyala, buka dulu kunci layarnya (`adb shell wm dismiss-keyguard`). Jika layar masih terkunci, tes UI gagal dengan pesan "No compose hierarchies found".

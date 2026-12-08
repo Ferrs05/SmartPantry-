@@ -2,7 +2,7 @@ package id.smartpantry.domain
 
 import kotlin.math.roundToInt
 
-data class Letterbox(val originalWidth: Int, val originalHeight: Int, val size: Int = 512) {
+data class Letterbox(val originalWidth: Int, val originalHeight: Int, val size: Int = 640) {
     val scale = minOf(size.toFloat()/originalWidth, size.toFloat()/originalHeight)
     val resizedWidth = (originalWidth*scale).roundToInt()
     val resizedHeight = (originalHeight*scale).roundToInt()
@@ -20,7 +20,7 @@ data class Letterbox(val originalWidth: Int, val originalHeight: Int, val size: 
  * Tidak ada kanal objectness tambahan.
  */
 class YoloDecoder(private val confidence: Float = .25f, private val nmsIou: Float = .7f,
-    private val maxDetections: Int = 300, private val coordinateScale: Float = 512f) {
+    private val maxDetections: Int = 300, private val coordinateScale: Float = 640f) {
     fun decode(output: FloatArray, anchors: Int, transform: Letterbox): List<Detection> {
         require(output.size == (4+Ingredients.names.size)*anchors)
         val candidates = ArrayList<Detection>()

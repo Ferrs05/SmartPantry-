@@ -72,6 +72,32 @@ class FailureMessagesTest {
         detected=5; onMain { vm.processPhoto(PhotoSource.CAMERA) { photo() } }
         assertEquals(setOf(5),settle(vm).selected)
     }
+    /** "Tambah dari foto lain": bahan dari foto sebelumnya tetap ada, bahan foto baru ditambahkan. */
+    @Test fun appendedPhotoKeepsPreviousIngredients() {
+        var detected=0
+        val vm=onMain { PantryViewModel(detector { DetectionResult(listOf(Detection(detected,.9f,Box(1f,1f,20f,20f))),1) },noRecipes) }
+        onMain { vm.processPhoto(PhotoSource.CAMERA) { photo() } }
+        assertEquals(setOf(0),settle(vm).selected)
+        detected=5; onMain { vm.processPhoto(PhotoSource.GALLERY,append=true) { photo() } }
+        assertEquals(setOf(0,5),settle(vm).selected)
+    }
+    /** Pindai detail menambah bahan baru tanpa menghapus bahan yang sudah dipilih, dan hanya sekali per foto. */
+    @Test fun detailScanAddsIngredientsWithoutDroppingChoices() {
+        val tomato=Detection(4,.9f,Box(1f,1f,20f,20f))
+        val vm=onMain { PantryViewModel(object: IngredientDetector {
+            override suspend fun detect(image: RgbImage)=DetectionResult(listOf(tomato),1)
+            override suspend fun detectDetailed(image: RgbImage)=DetectionResult(listOf(tomato,Detection(2,.4f,Box(30f,30f,40f,40f))),5)
+            override fun close() {}
+        },noRecipes) }
+        onMain { vm.processPhoto(PhotoSource.GALLERY) { photo() } }
+        assertEquals(setOf(4),settle(vm).selected)
+        onMain { vm.toggleIngredient(7) }
+        onMain { vm.scanDetail() }
+        val state=settle(vm)
+        assertEquals(setOf(2,4,7),state.selected)
+        assertEquals(2,state.detections.size)
+        assertTrue(state.detailScanned)
+    }
     /** Menjelajah koleksi tidak boleh mengubah bahan pilihan. */
     @Test fun browsingDoesNotTouchSelectedIngredients() {
         val vm=onMain { PantryViewModel(detector { DetectionResult(emptyList(),1) },noRecipes) }

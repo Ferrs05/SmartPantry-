@@ -103,14 +103,18 @@ private object Routes {
     val route=nav.currentBackStackEntryAsState().value?.destination?.route?.substringBefore('?') ?: Routes.SPLASH
     val context=LocalContext.current
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    // true saat foto berikutnya berasal dari "Tambah dari foto lain": bahannya digabung dengan pilihan yang sudah ada.
+    var appendNext by rememberSaveable { mutableStateOf(false) }
     val gallery=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if(uri!=null) { vm.processPhoto(PhotoSource.GALLERY) { PhotoLoader.load(context,uri) }; nav.navigate(Routes.RESULT) { launchSingleTop=true } }
+        val append=appendNext; appendNext=false
+        if(uri!=null) { vm.processPhoto(PhotoSource.GALLERY,append) { PhotoLoader.load(context,uri) }; nav.navigate(Routes.RESULT) { launchSingleTop=true } }
     }
     val openGallery: ()->Unit = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     // Kamera yang dibuka ulang dari layar hasil menggantikan hasil lama, tidak menumpuk hasil kedua.
+    // Untuk "Tambah dari foto lain", layar hasil tetap di bawah kamera agar tombol kembali tidak menghilangkan hasilnya.
     var cameraFromResult by remember { mutableStateOf(false) }
     val openCamera: ()->Unit = {
-        if(cameraFromResult) nav.navigate(Routes.CAMERA) { popUpTo(Routes.RESULT) { inclusive=true } } else nav.navigate(Routes.CAMERA)
+        if(cameraFromResult && !appendNext) nav.navigate(Routes.CAMERA) { popUpTo(Routes.RESULT) { inclusive=true } } else nav.navigate(Routes.CAMERA)
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) openCamera() else permissionDenied=true
@@ -127,7 +131,7 @@ private object Routes {
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",context.packageName,null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))},modifier=Modifier.testTag("permissionSettings")) { Text(s.openSettings) }},
         modifier=Modifier.testTag("permissionDialog"))
-    val goHome: ()->Unit = { vm.reset(); nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive=true } } }
+    val goHome: ()->Unit = { appendNext=false; vm.reset(); nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive=true } } }
     Scaffold(
         topBar={ if(route!=Routes.SPLASH) TopAppBar(title={Text(when(route) { Routes.RESULT->s.titleResult; Routes.MATCHES->s.titleMatches
                 Routes.DETAIL,Routes.BROWSE_DETAIL->s.titleDetail; Routes.CAMERA->s.titleCamera; Routes.COLLECTION->s.titleCollection
@@ -149,7 +153,7 @@ private object Routes {
         NavHost(nav,startDestination=Routes.SPLASH,modifier=Modifier.padding(padding).fillMaxSize()) {
             composable(Routes.SPLASH) { SplashScreen(vm) { nav.navigate(Routes.HOME) { popUpTo(Routes.SPLASH) { inclusive=true } } } }
             composable(Routes.HOME) { HomeScreen(featured,modelError,browse.recipes?.size,
-                onCamera={cameraFromResult=false;camera()},onGallery=openGallery,
+                onCamera={appendNext=false;cameraFromResult=false;camera()},onGallery={appendNext=false;openGallery()},
                 onManual={vm.reset();nav.navigate(Routes.RESULT)},
                 onIngredient={id->nav.navigate(Routes.collection(ingredient=id))},
                 onCollection={nav.navigate(Routes.collection())},
@@ -160,10 +164,16 @@ private object Routes {
                     onRecipe={id->vm.openBrowseRecipe(id);nav.navigate(Routes.BROWSE_DETAIL)}) }
             composable(Routes.BROWSE_DETAIL) { BrowseDetailScreen(browse) }
             composable(Routes.SETTINGS) { SettingsScreen(settings,settingsStore,browse.recipes?.size) }
-            composable(Routes.CAMERA) { CameraScreen(onPhoto={bitmap->vm.processPhoto(PhotoSource.CAMERA) { bitmap };nav.navigate(Routes.RESULT) { popUpTo(Routes.CAMERA) { inclusive=true } }},
-                onError={vm.error(it);nav.popBackStack()}) }
+            composable(Routes.CAMERA) { CameraScreen(onPhoto={bitmap->
+                    val append=appendNext; appendNext=false
+                    vm.processPhoto(PhotoSource.CAMERA,append) { bitmap }
+                    // launchSingleTop: pada mode tambah, layar hasil sudah ada tepat di bawah kamera dan dipakai ulang.
+                    nav.navigate(Routes.RESULT) { popUpTo(Routes.CAMERA) { inclusive=true }; launchSingleTop=true } },
+                onError={appendNext=false;vm.error(it);nav.popBackStack()}) }
             composable(Routes.RESULT) { ResultScreen(state,vm::toggleIngredient,onSearch={vm.findRecipes();nav.navigate(Routes.MATCHES)},
-                onRetake={ if(state.source==PhotoSource.GALLERY) openGallery() else { cameraFromResult=true;camera() } }) }
+                onRetake={ appendNext=false; if(state.source==PhotoSource.GALLERY) openGallery() else { cameraFromResult=true;camera() } },
+                onScanDetail=vm::scanDetail,
+                onAddPhoto={ source -> appendNext=true; if(source==PhotoSource.GALLERY) openGallery() else camera() }) }
             composable(Routes.MATCHES) { RecipeListScreen(state,onClick={vm.openRecipe(it);nav.navigate(Routes.DETAIL)},
                 onAddIngredients={nav.navigate(Routes.RESULT) { popUpTo(Routes.MATCHES) { inclusive=true } }}) }
             composable(Routes.DETAIL) { DetailScreen(state) }
@@ -422,6 +432,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeStepsAndSource(
     val context=LocalContext.current
     var credits by rememberSaveable { mutableStateOf(false) }
     val version=remember { runCatching { context.packageManager.getPackageInfo(context.packageName,0).versionName }.getOrNull() ?: "-" }
+    val model=remember { runCatching {
+        val config=org.json.JSONObject(context.assets.open("android_config.json").bufferedReader().use { it.readText() })
+        "${config.getString("architecture")} ${config.getString("model_version")}"
+    }.getOrNull() ?: "-" }
     LazyColumn(Modifier.fillMaxSize().testTag("settingsList"),contentPadding=PaddingValues(vertical=8.dp)) {
         item { SectionTitle(s.appearance) }
         listOf(ThemeMode.SYSTEM to s.followSystem,ThemeMode.LIGHT to s.light,ThemeMode.DARK to s.dark).forEach { (mode,label) ->
@@ -440,7 +454,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeStepsAndSource(
             AppLogo(Modifier.size(44.dp)); Column { Text("SmartPantry",style=MaterialTheme.typography.titleMedium)
                 Text("${s.version} $version",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         } }
-        item { InfoRow(s.detectionModel,s.detectionModelValue) }
+        item { InfoRow(s.detectionModel,s.detectionModelValue(model)) }
         item { InfoRow(s.recipeData,s.recipeDataValue(recipeCount ?: 0)) }
         item { InfoRow(s.privacy,s.privacyValue) }
         item { ListItem(headlineContent={Text(s.photoCredits)},supportingContent={Text(s.photoCreditsValue)},
@@ -485,9 +499,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeStepsAndSource(
 }
 
 @OptIn(ExperimentalLayoutApi::class,ExperimentalMaterial3Api::class)
-@Composable private fun ResultScreen(state: PantryState,onToggle: (Int)->Unit,onSearch: ()->Unit,onRetake: ()->Unit) {
+@Composable private fun ResultScreen(state: PantryState,onToggle: (Int)->Unit,onSearch: ()->Unit,onRetake: ()->Unit,
+    onScanDetail: ()->Unit,onAddPhoto: (PhotoSource)->Unit) {
     val s=LocalStrings.current
     var showAdd by rememberSaveable { mutableStateOf(false) }
+    var showPhotoSources by remember { mutableStateOf(false) }
+    val photoReady=state.photo!=null && !state.busy && state.error==null
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             state.photo?.let { bitmap ->
@@ -510,7 +527,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeStepsAndSource(
                     }
                 }
             }
-            if(state.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(s.recognizing) }
+            if(state.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(if(state.scanningDetail) s.scanningDetail else s.recognizing) }
             ErrorMessage(state.error)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 Text(s.selectedIngredients,style=MaterialTheme.typography.titleLarge)
@@ -542,8 +559,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeStepsAndSource(
                         trailingIcon={Icon(Icons.Default.Close,contentDescription=s.remove(s.ingredient(id)))})
                 }
             }
-            if(!(state.noDetection && state.selected.isEmpty())) OutlinedButton(onClick={showAdd=true},enabled=!state.busy,modifier=Modifier.testTag("addIngredients").heightIn(min=48.dp)) {
-                Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(s.add)
+            val canAdd=!(state.noDetection && state.selected.isEmpty())
+            val canAddPhoto=photoReady && state.selected.isNotEmpty()
+            if(canAdd || canAddPhoto) FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(canAdd) OutlinedButton(onClick={showAdd=true},enabled=!state.busy,modifier=Modifier.testTag("addIngredients").heightIn(min=48.dp)) {
+                    Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text(s.add)
+                }
+                // Gabungkan bahan dari beberapa foto: dapur yang ramai bisa difoto per bagian.
+                if(canAddPhoto) Box {
+                    OutlinedButton(onClick={showPhotoSources=true},modifier=Modifier.testTag("addFromPhoto").heightIn(min=48.dp)) {
+                        Icon(painterResource(R.drawable.ic_camera),null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(s.addFromPhoto)
+                    }
+                    DropdownMenu(showPhotoSources,onDismissRequest={showPhotoSources=false}) {
+                        DropdownMenuItem(text={Text(s.camera)},leadingIcon={Icon(painterResource(R.drawable.ic_camera),null,Modifier.size(20.dp))},
+                            onClick={showPhotoSources=false;onAddPhoto(PhotoSource.CAMERA)},modifier=Modifier.testTag("addFromCamera"))
+                        DropdownMenuItem(text={Text(s.gallery)},leadingIcon={Icon(painterResource(R.drawable.ic_photo),null,Modifier.size(20.dp))},
+                            onClick={showPhotoSources=false;onAddPhoto(PhotoSource.GALLERY)},modifier=Modifier.testTag("addFromGallery"))
+                    }
+                }
+            }
+            if(photoReady && !state.detailScanned) Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text(s.scanDetailHint,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick=onScanDetail,modifier=Modifier.heightIn(min=48.dp).testTag("scanDetail")) {
+                        Icon(Icons.Default.Search,null);Spacer(Modifier.width(8.dp));Text(s.scanDetail)
+                    }
+                }
             }
         }
         Button(onClick=onSearch,enabled=state.selected.isNotEmpty() && !state.busy,modifier=Modifier.padding(horizontal=20.dp,vertical=14.dp).fillMaxWidth().heightIn(min=56.dp).testTag("searchRecipes")) { Text(s.findRecipes) }

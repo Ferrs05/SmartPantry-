@@ -67,6 +67,13 @@ class UiStrings(val language: AppLanguage) {
     val tapToRemove get() = t("Ketuk ✕ untuk menghapus bahan yang salah.", "Tap ✕ to remove a wrong ingredient.")
     fun remove(name: String) = t("Hapus $name", "Remove $name")
     val add get() = t("Tambah", "Add")
+    val scanDetail get() = t("Pindai lebih detail", "Scan in detail")
+    val scanDetailHint get() = t("Ada bahan kecil yang terlewat? Pindai lebih detail memeriksa foto per bagian. Prosesnya lebih lama, dan periksa lagi hasilnya karena bisa ada bahan yang salah dikenali.",
+        "Missed a small ingredient? Scan in detail checks the photo piece by piece. It takes longer, so double-check the results for wrongly recognized ingredients.")
+    val scanningDetail get() = t("Memindai foto per bagian…", "Scanning the photo piece by piece…")
+    val addFromPhoto get() = t("Tambah dari foto lain", "Add from another photo")
+    val camera get() = t("Kamera", "Camera")
+    val gallery get() = t("Galeri", "Gallery")
     val findRecipes get() = t("Cari resep", "Find recipes")
     fun selectedOf18(n: Int) = t("$n dari 18 bahan dipilih", "$n of 18 selected")
     val selected get() = t("Dipilih", "Selected")
@@ -122,7 +129,8 @@ class UiStrings(val language: AppLanguage) {
     val about get() = t("Tentang aplikasi", "About")
     val version get() = t("Versi", "Version")
     val detectionModel get() = t("Model deteksi", "Detection model")
-    val detectionModelValue get() = t("YOLO11n v2 · 18 bahan · offline", "YOLO11n v2 · 18 ingredients · offline")
+    /** [model] dibaca dari android_config.json (architecture + model_version), agar tidak tertinggal saat model diganti. */
+    fun detectionModelValue(model: String) = t("$model · 18 bahan · offline", "$model · 18 ingredients · offline")
     val recipeData get() = t("Data resep", "Recipe data")
     fun recipeDataValue(n: Int) = t("${number(n)} resep · Indonesian Food Recipes (Kaggle)", "${number(n)} recipes · Indonesian Food Recipes (Kaggle)")
     val privacy get() = t("Privasi", "Privacy")

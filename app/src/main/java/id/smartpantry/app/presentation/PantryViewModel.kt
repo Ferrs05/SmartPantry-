@@ -25,7 +25,9 @@ enum class PhotoSource { CAMERA, GALLERY }
 data class PantryState(val photo: Bitmap? = null, val detections: List<Detection> = emptyList(),
     val selected: Set<Int> = emptySet(), val busy: Boolean = false, val error: UiError? = null,
     val inferenceMs: Long? = null, val totalMs: Long? = null, val source: PhotoSource? = null,
-    val matches: List<RecipeMatch> = emptyList(), val detail: Recipe? = null) {
+    val matches: List<RecipeMatch> = emptyList(), val detail: Recipe? = null,
+    /** true setelah foto saat ini dipindai detail, agar tombolnya tidak muncul lagi untuk foto yang sama. */
+    val detailScanned: Boolean = false, val scanningDetail: Boolean = false) {
     /** Tabel 2.3 no. 1: foto sudah diproses tetapi model tidak menemukan bahan. */
     val noDetection: Boolean get() = photo!=null && !busy && error==null && detections.isEmpty()
 }
@@ -85,23 +87,25 @@ class PantryViewModel(private val detector: IngredientDetector, private val repo
     private var currentJob: Job?=null
     private var generation=0
 
-    /** Foto baru selalu memulai daftar bahan dari nol: bahan dari foto sebelumnya tidak dibawa. */
-    fun processPhoto(source: PhotoSource, load: suspend () -> Bitmap) {
+    /**
+     * Foto baru memulai daftar bahan dari nol: bahan dari foto sebelumnya tidak dibawa.
+     * Pengecualiannya [append] (tombol "Tambah dari foto lain"): bahan pilihan yang sudah ada tetap disimpan dan
+     * bahan dari foto baru ditambahkan, sehingga dapur yang ramai bisa difoto per bagian.
+     */
+    fun processPhoto(source: PhotoSource, append: Boolean=false, load: suspend () -> Bitmap) {
         currentJob?.cancel()
         val request=++generation
-        mutable.value=PantryState(busy=true,source=source)
+        val kept=if(append) mutable.value.selected else emptySet()
+        mutable.value=PantryState(busy=true,source=source,selected=kept)
         currentJob=viewModelScope.launch {
             try {
                 val start=System.nanoTime()
                 val bitmap=withContext(Dispatchers.IO) { load() }
                 if (request != generation) return@launch
                 mutable.update { it.copy(photo=bitmap) }
-                val pixels=withContext(Dispatchers.Default) {
-                    IntArray(bitmap.width*bitmap.height).also { bitmap.getPixels(it,0,bitmap.width,0,0,bitmap.width,bitmap.height) }
-                }
-                val result=detector.detect(RgbImage(bitmap.width,bitmap.height,pixels))
+                val result=detector.detect(rgbOf(bitmap))
                 if (request == generation) mutable.update { it.copy(busy=false,detections=result.detections,
-                    selected=result.detections.map { d -> d.classId }.toSet(),inferenceMs=result.inferenceMs,
+                    selected=it.selected+result.detections.map { d -> d.classId },inferenceMs=result.inferenceMs,
                     totalMs=(System.nanoTime()-start)/1_000_000) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -110,11 +114,43 @@ class PantryViewModel(private val detector: IngredientDetector, private val repo
             }
         }
     }
+
+    /**
+     * Memindai ulang foto saat ini per potongan (lihat [IngredientDetector.detectDetailed]) untuk foto berisi
+     * banyak bahan kecil. Kotak di foto diganti hasil pindai detail; bahan baru ditambahkan ke pilihan, dan bahan
+     * yang sudah dipilih (termasuk yang ditambah manual) tetap ada.
+     */
+    fun scanDetail() {
+        val current=mutable.value
+        val bitmap=current.photo ?: return
+        if(current.busy || current.detailScanned) return
+        currentJob?.cancel()
+        val request=++generation
+        mutable.update { it.copy(busy=true,scanningDetail=true,error=null,matches=emptyList()) }
+        currentJob=viewModelScope.launch {
+            try {
+                val start=System.nanoTime()
+                val result=detector.detectDetailed(rgbOf(bitmap))
+                if (request == generation) mutable.update { it.copy(busy=false,scanningDetail=false,detailScanned=true,
+                    detections=result.detections,selected=it.selected+result.detections.map { d -> d.classId },
+                    inferenceMs=result.inferenceMs,totalMs=(System.nanoTime()-start)/1_000_000) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if(e is ModelLoadException) modelProblem.value=true
+                if(request==generation) mutable.update { it.copy(busy=false,scanningDetail=false,error=errorFor(e)) }
+            }
+        }
+    }
+
+    private suspend fun rgbOf(bitmap: Bitmap)=withContext(Dispatchers.Default) {
+        RgbImage(bitmap.width,bitmap.height,
+            IntArray(bitmap.width*bitmap.height).also { bitmap.getPixels(it,0,bitmap.width,0,0,bitmap.width,bitmap.height) })
+    }
     fun toggleIngredient(id: Int) {
         require(id in Ingredients.names.indices)
         generation++
         currentJob?.cancel()
-        mutable.update { it.copy(selected=if(id in it.selected) it.selected-id else it.selected+id,matches=emptyList(),busy=false) }
+        mutable.update { it.copy(selected=if(id in it.selected) it.selected-id else it.selected+id,matches=emptyList(),busy=false,scanningDetail=false) }
     }
     fun findRecipes() {
         currentJob?.cancel()
